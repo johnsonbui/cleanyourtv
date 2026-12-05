@@ -172,8 +172,24 @@ was tried and then dropped.
 4. **This unit's buttons** differ a little from the 65U88QG: the Live TV button logged keycode 297 here, and the
    mapping was 297 to HDMI 3 (`input:com.vt.source.external/.hdmi.HdmiTvInputService/HW4`, a PS5), 172 to the Live
    TV app, 190 to YouTube, 1503, 1562 and 1593 to Crunchyroll, Hulu and Max, the gear (83) to the launcher's quick
-   settings panel (`settings_key_panel`), and Apps (284) to Home. Read your own with `logcat -s WindowManager:D` while pressing
-   each button; injected keys don't count.
+   settings panel (`settings_key_panel`), and Apps (284) to Home. The theme's `config.json` keys:
+
+   ```json
+   "key_filter": true,
+   "settings_key_panel": true,
+   "settings_key_keycodes": [83],
+   "app_keys": [
+     "297:input:com.vt.source.external/.hdmi.HdmiTvInputService/HW4",
+     "172:com.vt.tv.tvcenter",
+     "190:com.google.android.youtube.tv",
+     "1503:com.crunchyroll.crunchyroid",
+     "1562:com.hulu.livingroomplus",
+     "1593:com.wbd.stream",
+     "284:home"
+   ]
+   ```
+
+   Read your own keycodes with `logcat -s WindowManager:D` while pressing each button; injected keys don't count.
 
 Also learned on this unit:
 
