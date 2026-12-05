@@ -160,8 +160,9 @@ was tried and then dropped.
      input opens, which cancels that Allow. It runs with system rights; no allow-list, appop, standby bucket or
      deviceidle whitelist kept the add-on alive, and there is no way to stop it without root. Every HDMI session
      ends with dead buttons until the owner allows the log again.
-   - **The launcher's key helper** (`app_keys` in the theme, with `HomeKeyService` turned on by installing with
-     `HOME_KEY_SERVICE=1`, so the gear works in every app). The killer leaves the launcher alone and there are no prompts. The cost is the
+   - **The launcher's key helper** (`app_keys` in the theme, with one of the launcher's key-helper services turned
+     on at install). On this unit `HomeKeyService` alone never registered for key events, so it took the other
+     helper. The killer leaves the launcher alone and there are no prompts. The cost is the
      known one: held volume steps once per press (`volume_pauses_filter` gets a ramp back after a tap).
 
    **Choose the key helper.** That was the owner's decision on this unit: held volume steps instead of ramping, in
@@ -172,7 +173,8 @@ was tried and then dropped.
 4. **This unit's buttons** differ a little from the 65U88QG: the Live TV button logged keycode 297 here, and the
    mapping was 297 to HDMI 3 (`input:com.vt.source.external/.hdmi.HdmiTvInputService/HW4`, a PS5), 172 to the Live
    TV app, 190 to YouTube, 1503, 1562 and 1593 to Crunchyroll, Hulu and Max, the gear (83) to the launcher's quick
-   settings panel (`settings_key_panel`), and Apps (284) to Home. The theme's `config.json` keys:
+   settings panel (`settings_key_panel`, on Home only: inside an app Android takes the gear before any helper sees
+   it), and Apps (284) to Home. The theme's `config.json` keys:
 
    ```json
    "key_filter": true,
