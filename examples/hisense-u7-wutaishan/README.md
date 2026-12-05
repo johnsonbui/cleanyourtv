@@ -217,6 +217,8 @@ accepted the known cost: held volume moves one step per press.
 - Both helpers have to be on: `enabled_accessibility_services` is
   `com.gathin.tvhome/.HomeKeyService:com.gathin.tvhome/.InputKeyService`. `HomeKeyService` alone never turned on
   Android's key filter here (`dumpsys input` kept `InputFilterEnabled: false`); adding `InputKeyService` did.
+- **It held through a restart**: both helpers were bound again with the key filter on, Home stayed on the launcher,
+  Wi-Fi came back by itself and nothing prompted.
 - The mapping is in the theme's `config.json`:
 
   ```json
