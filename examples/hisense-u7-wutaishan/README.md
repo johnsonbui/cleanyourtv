@@ -160,18 +160,19 @@ was tried and then dropped.
      input opens, which cancels that Allow. It runs with system rights; no allow-list, appop, standby bucket or
      deviceidle whitelist kept the add-on alive, and there is no way to stop it without root. Every HDMI session
      ends with dead buttons until the owner allows the log again.
-   - **The launcher's key helper** (`app_keys`, installed with `INPUT_KEY_SERVICE=1`, and `HOME_KEY_SERVICE=1` so the
-     gear works in every app). The killer leaves the launcher alone and there are no prompts. The cost is the
+   - **The launcher's key helper** (`app_keys` in the theme, with `HomeKeyService` turned on by installing with
+     `HOME_KEY_SERVICE=1`, so the gear works in every app). The killer leaves the launcher alone and there are no prompts. The cost is the
      known one: held volume steps once per press (`volume_pauses_filter` gets a ramp back after a tap).
 
    **Choose the key helper.** That was the owner's decision on this unit: held volume steps instead of ramping, in
    exchange for every button working with no Allow prompts after HDMI use or a restart. Retire the add-on when you
-   switch (its accessibility service off, the app disabled, the `log.tag.WindowManager` change undone). Don't run
+   switch (its accessibility service off, the app disabled with `pm disable-user`, the `log.tag.WindowManager` change
+   and its battery exemption undone). Its `keys.txt` can stay, in case you go back. Don't run
    both: they would both answer the same press.
 4. **This unit's buttons** differ a little from the 65U88QG: the Live TV button logged keycode 297 here, and the
-   mapping was 297 to HDMI 3 (`input:com.vt.source.external/.hdmi.HdmiTvInputService/HW4`, a PS5), 190 to YouTube,
-   1503, 1562 and 1593 to streaming apps, the gear (83) to the launcher's quick settings panel
-   (`settings_key_panel`), and Apps (284) to Home. Read your own with `logcat -s WindowManager:D` while pressing
+   mapping was 297 to HDMI 3 (`input:com.vt.source.external/.hdmi.HdmiTvInputService/HW4`, a PS5), 172 to the Live
+   TV app, 190 to YouTube, 1503, 1562 and 1593 to Crunchyroll, Hulu and Max, the gear (83) to the launcher's quick
+   settings panel (`settings_key_panel`), and Apps (284) to Home. Read your own with `logcat -s WindowManager:D` while pressing
    each button; injected keys don't count.
 
 Also learned on this unit:
