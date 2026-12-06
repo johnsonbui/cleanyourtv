@@ -2,9 +2,11 @@
 # A variant of debloat.txt for an owner who keeps native AirPlay: setupwraith and Google TV's home (launcherx)
 # both stay enabled and no launcher is installed, so the home screen is still Google TV's, minus the Hisense tab.
 #
-# Status: planned, not yet applied. Built from debloat.txt plus the extras the 65U7SG unit ran for four weeks
-# (README.md, "Third unit"). Apply in the four batches below, one at a time (comment out the later batches),
-# rebooting after each and checking AirPlay, Cast, YouTube, Spotify, Apple Music, an HDMI input and the remote.
+# Status: applied 2026-12-05 on a second 65U7SG (65U75SUA) in the four batches below (README.md, "Fourth unit").
+# Restarted afterwards: all 24 packages stayed disabled, Home came up, Wi-Fi rejoined by itself and AirPlay
+# advertised again. A two-day report, not lived with for a week yet. Built from debloat.txt plus the extras the
+# 65U7SG unit ran for four weeks (README.md, "Third unit"). Apply one batch at a time (comment out the later
+# batches), checking AirPlay, Cast, YouTube, Spotify, Apple Music, an HDMI input and the remote.
 #
 # Apply:   TV_HOST=<tv ip:port> tools/disable.sh examples/hisense-u7-wutaishan/debloat-keep-airplay.txt
 # Undo:    TV_HOST=<tv ip:port> tools/restore.sh examples/hisense-u7-wutaishan/debloat-keep-airplay.txt com.google.android.apps.tv.launcherx
@@ -67,3 +69,9 @@ tv.mopa.tias                                 # broadcast interactive app service
 # com.tubitv
 # tv.pluto.android
 # com.instagram.airwave
+
+# The launcher on top (README.md, "Quick path", steps 5 to 7). Uncomment only after the launcher is installed as
+# Home and the Wi-Fi network was forgotten and joined again: setupwraith owned the saved network on these sets, and
+# tools/disable.sh refuses the line while it still does. Native AirPlay kept working without it on three units of
+# four; on the first it stopped advertising (debloat.txt header).
+# com.google.android.tungsten.setupwraith
