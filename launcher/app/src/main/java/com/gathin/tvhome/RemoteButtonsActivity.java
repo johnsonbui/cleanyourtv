@@ -242,6 +242,14 @@ public final class RemoteButtonsActivity extends Activity {
         add(getString(R.string.remote_target_inputs), RemoteKeys.INPUTS);
         add(getString(R.string.remote_target_library), "library");
         add(getString(R.string.remote_target_mute), "mute");
+        add(getString(R.string.remote_target_play_pause), "play_pause");
+        add(getString(R.string.remote_target_next), "next");
+        add(getString(R.string.remote_target_previous), "previous");
+        add(getString(R.string.remote_target_fast_forward), "fast_forward");
+        add(getString(R.string.remote_target_rewind), "rewind");
+        add(getString(R.string.remote_target_stop), "stop");
+        add(getString(R.string.remote_target_volume_up), "volume_up");
+        add(getString(R.string.remote_target_volume_down), "volume_down");
         add(getString(R.string.remote_target_sleep), "sleep");
         add(getString(R.string.remote_target_screensaver), "screensaver");
         add(getString(R.string.remote_target_settings), "settings");
@@ -574,7 +582,19 @@ public final class RemoteButtonsActivity extends Activity {
         detailHold.setText(getString(R.string.remote_hold, hold == null
                 ? getString(R.string.remote_hold_none) : describe(hold)));
         boolean mine = saved.chosen.containsKey(key.slot) || saved.chosen.containsKey("hold:" + key.slot);
-        detailNote.setText(mine ? R.string.remote_set_here : R.string.remote_from_theme);
+        detailNote.setText(getString(R.string.remote_key_code, codeText(key.slot)) + " · "
+                + getString(mine ? R.string.remote_set_here : R.string.remote_from_theme));
+    }
+
+    /** "1562 (KEYCODE_PROG_RED)" for a keycode Android names, "1562" for a vendor one, "scan 490" for a scancode. */
+    private static String codeText(String slot) {
+        if (slot.startsWith("scan:")) return "scan " + slot.substring(5);
+        try {
+            String name = KeyEvent.keyCodeToString(Integer.parseInt(slot));
+            return name.startsWith("KEYCODE_") ? slot + " (" + name.substring(8) + ")" : slot;
+        } catch (NumberFormatException e) {
+            return slot;
+        }
     }
 
     // ---- editing

@@ -202,6 +202,15 @@
     <string name="remote_target_inputs">Input switcher</string>
     <string name="remote_target_library">App library</string>
     <string name="remote_target_mute">Mute</string>
+    <string name="remote_target_play_pause">Play / Pause</string>
+    <string name="remote_target_next">Next</string>
+    <string name="remote_target_previous">Previous</string>
+    <string name="remote_target_fast_forward">Fast-forward</string>
+    <string name="remote_target_rewind">Rewind</string>
+    <string name="remote_target_stop">Stop</string>
+    <string name="remote_target_volume_up">Volume up</string>
+    <string name="remote_target_volume_down">Volume down</string>
+    <string name="remote_key_code">Key code %1$s</string>
     <string name="remote_target_sleep">Sleep</string>
     <string name="remote_target_screensaver">Screensaver</string>
     <string name="remote_target_settings">TV settings</string>

@@ -34,7 +34,9 @@ import java.util.regex.Pattern;
  * so both may call handle() for one event, and it answers each press once.
  * A target of "input:<input id>" switches to that TV input (an HDMI port) instead of opening an app, a target
  * of "inputs" opens the input switcher, for a remote whose source button sends a key Android does not map,
- * one of the action words (back, home, recents, mute, sleep, screensaver, settings, wifi, library) does that action, and
+ * one of the action words (back, home, recents, mute, sleep, screensaver, settings, wifi, library, volume_up,
+ * volume_down, and the media keys play_pause, play, pause, stop, next, previous, fast_forward, rewind) does that
+ * action, and
  * "package/.Activity" opens that activity rather than the app's launcher entry (an add-on's quick bar, say), and
  * "action:<intent action>" starts that action (TCL's picture panel: action:android.settings.DISPLAY_SETTINGS).
  */
@@ -359,9 +361,29 @@ final class RemoteKeys {
         switch (target) {
             case "back": case "home": case "recents": case "mute": case "sleep":
             case "screensaver": case "settings": case "wifi": case "library": case "ignore":
+            case "volume_up": case "volume_down":
                 return true;
             default:
-                return false;
+                return mediaKey(target) != 0;
+        }
+    }
+
+    /**
+     * The media key for a media action word (play_pause, play, pause, stop, next, previous, fast_forward, rewind),
+     * or 0. Sent to whatever is playing through AudioManager, which any app may do.
+     */
+    static int mediaKey(String target) {
+        switch (target) {
+            case "play_pause": return KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+            case "play": return KeyEvent.KEYCODE_MEDIA_PLAY;
+            case "pause": return KeyEvent.KEYCODE_MEDIA_PAUSE;
+            case "stop": return KeyEvent.KEYCODE_MEDIA_STOP;
+            case "next": return KeyEvent.KEYCODE_MEDIA_NEXT;
+            case "previous": return KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+            case "fast_forward": return KeyEvent.KEYCODE_MEDIA_FAST_FORWARD;
+            case "rewind": return KeyEvent.KEYCODE_MEDIA_REWIND;
+            default:
+                return 0;
         }
     }
 
@@ -377,7 +399,24 @@ final class RemoteKeys {
             if (service != null) service.performGlobalAction(global);
             return true;
         }
+        int media = mediaKey(target);
+        if (media != 0) {
+            AudioManager audio = ctx.getSystemService(AudioManager.class);
+            if (audio != null) {
+                audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, media));
+                audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, media));
+            }
+            return true;
+        }
         switch (target) {
+            case "volume_up":
+            case "volume_down": {
+                // One step on the media stream with the volume bar, as the remote's own volume key does.
+                AudioManager audio = ctx.getSystemService(AudioManager.class);
+                if (audio != null) audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, target.equals("volume_up")
+                        ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+                break;
+            }
             case "mute":
                 // The media stream a TV plays everything on, with its own volume bar, as a remote's mute button would.
                 AudioManager audio = ctx.getSystemService(AudioManager.class);
