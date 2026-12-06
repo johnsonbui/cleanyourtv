@@ -158,6 +158,10 @@
          ("home_ignore_channel_keys"). -->
     <bool name="home_ignore_channel_keys">false</bool>
 
+    <!-- Local change: the key helper (InputKeyService) shows "Vol N" in a corner for 2 s on every volume change,
+         over any app or input, as an accessibility overlay. A theme can set it ("volume_badge"). Off by default. -->
+    <bool name="volume_badge">false</bool>
+
     <!-- Vendor source numbers for the Inputs menu, "HW<n>=<number>" by the framework input id's last part
          (`tools/tv.py 'dumpsys tv_input'` lists them). A mapped input opens by sending input_action with the
          number as the int extra "input"; "HW<n>=-" leaves a port the board reports but the set does not have

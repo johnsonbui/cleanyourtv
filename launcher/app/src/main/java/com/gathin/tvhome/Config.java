@@ -442,6 +442,8 @@ final class Config {
         return ctx.getExternalFilesDir(null);
     }
 
+    static boolean volumeBadge;
+
     static Config load(Context ctx) {
         Resources res = ctx.getResources();
         List<String> dock = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.dock_apps)));
@@ -560,7 +562,10 @@ final class Config {
         File file = dir != null ? new File(dir, FILE_NAME) : null;
         boolean mounted = Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState());
         JSONObject json = readOverlay(ctx, file, mounted);
+        // volume_badge (local change): kept out of the constructor; InputKeyService reads it after Config.load.
+        volumeBadge = res.getBoolean(R.bool.volume_badge);
         if (json != null) {
+            volumeBadge = bool(json, "volume_badge", volumeBadge);
             applied = true;
             dock = stringList(json, "dock_apps", dock);
             fillDock = bool(json, "fill_dock", fillDock);

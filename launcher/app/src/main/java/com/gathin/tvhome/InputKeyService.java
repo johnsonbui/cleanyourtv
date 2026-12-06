@@ -2,7 +2,16 @@ package com.gathin.tvhome;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.media.AudioManager;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.widget.TextView;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 import java.util.Collections;
@@ -36,6 +45,18 @@ public class InputKeyService extends AccessibilityService {
     private GamepadPassthrough gamepads;
     /** The bound helper, for global actions Home's own key path asks for (RemoteKeys). */
     static InputKeyService running;
+    /** volume_badge (local change): "Vol N" in the top-right corner for 2 s after a music volume change, drawn
+     *  as an accessibility overlay so it needs no permission; reacts to the system broadcast, polls nothing. */
+    private BroadcastReceiver volumeBadge;
+    private TextView badge;
+    private final Runnable hideBadge = () -> {
+        if (badge == null) return;
+        try {
+            getSystemService(WindowManager.class).removeView(badge);
+        } catch (RuntimeException ignored) {
+        }
+        badge = null;
+    };
 
     @Override
     protected void onServiceConnected() {
@@ -57,6 +78,46 @@ public class InputKeyService extends AccessibilityService {
         frontAppScancodes = RemoteKeys.parseFrontAppScancodes(config.appKeys);
         // gamepad_passthrough and volume_pauses_filter, off by default.
         if (gamepads == null) gamepads = GamepadPassthrough.start(this, config);
+        if (volumeBadge == null && Config.volumeBadge) {
+            volumeBadge = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    showVolume(0);   // the alarm and notification streams follow music on a TV
+                }
+            };
+            // A protected system broadcast, so Android 14 needs no exported flag.
+            registerReceiver(volumeBadge, new IntentFilter("android.media.VOLUME_CHANGED_ACTION"));
+        }
+    }
+
+    /** step: +1 or -1 for a volume key just pressed (shown before the change lands), 0 for the level as it is. */
+    private void showVolume(int step) {
+        AudioManager audio = getSystemService(AudioManager.class);
+        int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        int level = Math.max(0, audio.getStreamVolume(AudioManager.STREAM_MUSIC) + step) * 100 / max;
+        if (badge == null) {
+            TextView view = new TextView(this);
+            view.setTextColor(Color.WHITE);
+            view.setTextSize(26);
+            view.setPadding(44, 20, 44, 20);   // pixels; this set is 320 dpi
+            view.setBackgroundColor(0xCC10141F);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-2, -2,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.END;
+            lp.x = 96;
+            lp.y = 72;
+            try {
+                getSystemService(WindowManager.class).addView(view, lp);
+            } catch (RuntimeException unavailable) {
+                return;
+            }
+            badge = view;
+        }
+        badge.setText("Vol " + level);
+        badge.removeCallbacks(hideBadge);
+        badge.postDelayed(hideBadge, 2000);
     }
 
     private boolean isInputKey(int keyCode) {
@@ -67,6 +128,12 @@ public class InputKeyService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
+        // volume_badge: show the number on the key press itself; the volume broadcast lands later (CEC round-trip).
+        int code = event.getKeyCode();
+        if (volumeBadge != null && event.getAction() == KeyEvent.ACTION_DOWN
+                && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            showVolume(code == KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1);
+        }
         if (consumeVolumeKeys && VolumeKeys.handle(this, event)) return true;
         // A scancode entry is more specific than any keycode, so it goes first.
         if (RemoteKeys.handle(this, event, RemoteKeys.tap(appScancodes.get(event.getScanCode()),
@@ -98,6 +165,8 @@ public class InputKeyService extends AccessibilityService {
         if (running == this) running = null;
         RemoteKeys.release(this);
         if (gamepads != null) gamepads.stop();
+        if (volumeBadge != null) unregisterReceiver(volumeBadge);
+        hideBadge.run();
         if (consumeVolumeKeys) VolumeKeys.stop();
         super.onDestroy();
     }
