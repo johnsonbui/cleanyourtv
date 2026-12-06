@@ -163,7 +163,7 @@
     <string name="remote_buttons">Remote buttons</string>
     <string name="remote_buttons_help">Pick a button and press OK to change what it does or move it. Changes work right away.</string>
     <string name="remote_not_learned">This button\'s key isn\'t known yet. Press OK, then press this button on the remote.</string>
-    <string name="remote_not_learned_short">Not learned</string>
+    <string name="remote_not_learned_short">OK to learn</string>
     <string name="remote_learn">Learn this button</string>
     <string name="remote_learn_again">Learn this button again</string>
     <string name="remote_teach_for">Press %1$s on the remote now…</string>

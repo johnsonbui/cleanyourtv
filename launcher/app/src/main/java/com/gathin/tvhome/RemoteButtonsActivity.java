@@ -70,7 +70,7 @@ public final class RemoteButtonsActivity extends Activity {
 
     static {
         // The Hisense U7SG (Google TV) remote. Keys seen on this TV are filled in; the rest are learned on first use.
-        key("power", "⏻", "Power", null, R.string.remote_locked_system, NORMAL, false);
+        key("power", "Power", "Power", null, R.string.remote_locked_system, NORMAL, false);
         key("input", "⇥", "Input", "178", 0, NORMAL, false);
         key("netflix", "NETFLIX", "Netflix", null, 0, NORMAL, true);
         key("youtube", "YouTube", "YouTube", "190", 0, NORMAL, true);
@@ -500,15 +500,16 @@ public final class RemoteButtonsActivity extends Activity {
             radius = dp(16);
         }
         boolean isMoving = cell != null && cell.equals(moving);
-        int focusColor = isMoving ? 0xFFFFB13B : 0xFF4DA3FF;
+        int focusColor = 0xFF4DA3FF;
         if (key.shape != DPAD) {
             GradientDrawable off = new GradientDrawable();
             off.setColor(base);
             off.setCornerRadius(radius);
-            if (isMoving) off.setStroke(dp(2), 0xFFFFB13B);
+            if (isMoving) off.setStroke(dp(3), 0xFFFFB13B);
             GradientDrawable on = new GradientDrawable();
             on.setColor(focusColor);
             on.setCornerRadius(radius);
+            if (isMoving) on.setStroke(dp(3), 0xFFFFB13B);
             android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
             states.addState(new int[]{android.R.attr.state_focused}, on);
             states.addState(new int[]{}, off);
@@ -516,7 +517,6 @@ public final class RemoteButtonsActivity extends Activity {
         }
         int textColor = key.light ? 0xFF15171A : 0xFFFFFFFF;
         if (key.lockReason != 0 && key.shape != DPAD) textColor = key.light ? 0xFF6B6E73 : 0xFF9A9EA5;
-        if (key.slot == null && key.lockReason == 0) textColor = key.light ? 0xFF8A8D92 : 0xFF8A8D92;
         final int restColor = textColor;
         button.setTextColor(restColor);
         box.addView(button, new LinearLayout.LayoutParams(width, height));
@@ -733,7 +733,7 @@ public final class RemoteButtonsActivity extends Activity {
         if (saved.layout.equals(DEFAULT_LAYOUT)) saved.layout = null;
         saved.save(this);
         draw();
-        Toast.makeText(this, R.string.remote_saved, Toast.LENGTH_SHORT).show();
+        detailNote.setText(R.string.remote_saved);
     }
 
     private void removeFromLayout(String id) {
