@@ -1,6 +1,73 @@
 # Hisense U7 (55U7SG, wutaishan)
 
-Google TV on Android 14, US. The list is in `debloat.txt`. This page covers connecting, the remote and the launcher settings.
+Google TV on Android 14, US. The lists are `debloat.txt` and `debloat-keep-airplay.txt`. This page covers
+connecting, the remote and the launcher settings. New to this set? Start with the quick path.
+
+## Quick path
+
+The short version for a U7 or U7SG on this firmware (`wutaishan`; `ro.vt.product.model` 65U75SUA on the two
+65U7SG units), in the order that worked. Four units are written up below; each step names the section with the
+detail.
+
+1. **Connect over Wireless debugging.** Port 5555 is closed. Pair with the code, connect to the port on the main
+   Wireless debugging screen and point the tools at it ([Connecting](#connecting), `tools/native-adb.md`). The port
+   changes at every restart.
+2. **Check it is this firmware.** `tools/venv/bin/python -I tools/tv.py --probe` should report `wutaishan` and
+   Android 14. The four units here ran build `UKN6.251123.001.049`.
+3. **Choose where you want to end up.**
+
+   | You want | Do | Home | Native AirPlay |
+   |---|---|---|---|
+   | Google TV's home, minus the Hisense tab and the trackers | step 4 only | Google TV | stays |
+   | The launcher, and AirPlay if your unit keeps it | steps 4 to 7 | the launcher | stayed on 3 of 4 units |
+
+   `debloat.txt` is the first unit's shorter list, written for the launcher. `debloat-keep-airplay.txt` is the
+   longer one that leaves `setupwraith` and Google TV's home alone, and it is the one to start from either way.
+   It keeps AirPlay, Cast, Assistant, DLNA, the streaming apps, firmware updates, Live TV and the inputs; its header
+   says which packages those are.
+4. **Apply `debloat-keep-airplay.txt` one batch at a time** (comment out the later batches), restarting after each
+   and checking AirPlay, Cast, an HDMI input and the remote. If the Hisense tab is still drawn afterwards, clear
+   Google TV home's data (`pm clear com.google.android.apps.tv.launcherx`). Stop here for the first row of the
+   table.
+5. **Forget the Wi-Fi network and join it again** before anything touches `setupwraith`: it owned the saved network
+   on every unit that checked. `dumpsys wifi | grep -o 'cname=[^ ]*'` has to show `android.uid.system:1000`.
+6. **Install the launcher**, then disable `setupwraith`: uncomment the last line of `debloat-keep-airplay.txt` and
+   apply the list again. With no JDK on the computer, `tools/docker-build.sh` builds the launcher and
+   `SKIP_BUILD=1 launcher/build-and-install.sh` installs it. Push `config.json` with
+   `tools/theme.sh examples/hisense-u7-wutaishan`.
+7. **Check AirPlay from an Apple device.** If your unit is the one in four that stops advertising, either go back
+   (`tools/restore.sh` with the Undo line of the list) or use an AirPlay receiver app.
+8. **Bring the remote's app buttons back.** Install with both key helpers on, and add `"key_filter": true` and
+   your own `app_keys` to `config.json` before pushing it
+   ([Remote buttons on the fourth unit](#remote-buttons-key-helpers-not-the-log-reader)). Held volume then moves one
+   step per press; that is the trade. To keep the ramp instead, leave `config.json` as it is and skip the helpers:
+   the app buttons other than Netflix stay dead.
+9. **Switch Wireless debugging off** when you are done, and check the port with `tools/adb-closed.py`.
+
+The same path as commands, with `TV_HOST` and `TV_ADB_BINARY` exported:
+
+```bash
+adb pair <tv ip>:<pairing port>                # 1, code from "Pair device with pairing code"
+adb connect <tv ip>:<port>                     # the port on the main Wireless debugging screen
+export TV_ADB_BINARY="$(command -v adb)" TV_HOST=<tv ip>:<port>
+tools/venv/bin/python -I tools/tv.py --probe   # 2
+tools/disable.sh examples/hisense-u7-wutaishan/debloat-keep-airplay.txt   # 4, once per batch
+tools/docker-build.sh                          # 6, or build natively and drop SKIP_BUILD
+INPUT_KEY_SERVICE=1 HOME_KEY_SERVICE=1 SKIP_BUILD=1 launcher/build-and-install.sh   # 6 and 8
+tools/disable.sh examples/hisense-u7-wutaishan/debloat-keep-airplay.txt   # 6, with the last line uncommented
+tools/theme.sh examples/hisense-u7-wutaishan   # 6 and 8
+tools/adb-closed.py <tv ip> <port>             # 9, after the toggle is off
+```
+
+What to expect afterwards:
+
+- Netflix, Input and the custom app button work with no helper. The other app buttons need step 8.
+- The gear only works on Home. Inside an app Android takes it before any helper sees it.
+- AirPlay and Cast take a while to come up after a restart.
+- A theme push replaces the launcher settings changed on the TV (columns, dock opacity and the like), so keep
+  yours in `config.json`.
+- Leave `com.vt.tv.smartsense*` and `com.vt.tv.aiot*` enabled (Recovery on a related board), and Bluetooth on (the
+  remote is Bluetooth).
 
 ## Connecting
 
@@ -137,73 +204,117 @@ Switch Wireless and USB debugging off when you are done.
 
 Not tested: CEC, a soundbar, USB storage.
 
-## Fourth unit: Hisense U7SG, and the route that is recommended for this board
+## Fourth unit: Hisense 65U7SG (65U75SUA)
 
-A fourth U7SG (`wutaishan`, Google TV 14, US) went through this page on 2026-12-05 in the order below. Each step is
-the one to suggest to the next owner of this set, and the remote-button section explains why the log-reading add-on
-was tried and then dropped.
+A second 65U7SG (`ro.vt.product.model` 65U75SUA, `wutaishan`, Google TV 14, build `UKN6.251123.001.049`, US)
+followed the quick path above on 2026-12-05. It is a two-day report, not lived with for a week yet: the key
+helpers and the button mapping were still as left on 2026-12-06.
 
-1. **Start with `debloat-keep-airplay.txt`.** 24 packages in four batches, Google TV's home kept, Hisense tab gone by
-   clearing launcherx's data. Over Wireless debugging with a pairing code; 5555 was closed. Leave
-   `com.vt.tv.smartsense*` and the `aiot` packages alone (a Recovery loop on this family), and keep
-   `com.google.android.apps.mediashell` (Cast) and `com.vt.udpserver`.
-2. **Then the launcher as Home** with `setupwraith` and launcherx disabled. Forget and rejoin the Wi-Fi network first,
-   as on the other units. Native AirPlay survived here too: three of four U7-family units now. If it does not on
-   yours, the AirPlay Server app is the fallback. The launcher builds in Docker (`tools/docker-build.sh`) on a
-   computer with no JDK.
-3. **The remote's app buttons go dead** with launcherx disabled (table above). Two ways back, and only one works
-   reliably on this board:
-   - **Log-reading add-on** ([Abner97/remote-buttons](https://github.com/Abner97/remote-buttons)), patched for this
-     set's `interceptKeyTi ... action=0` lines. It filters no keys, so held volume ramps. On Android 14 every start
-     of its log reader needs a one-time "Allow access to all device logs". A hidden Hisense system service (most
-     likely `vendor.vt.ham`) force-stops the add-on, and the Live TV player with it, 1 to 2 minutes after an HDMI
-     input opens, which cancels that Allow. It runs with system rights; no allow-list, appop, standby bucket or
-     deviceidle whitelist kept the add-on alive, and there is no way to stop it without root. Every HDMI session
-     ends with dead buttons until the owner allows the log again.
-   - **The launcher's key helpers** (`app_keys` in the theme, installed with `HOME_KEY_SERVICE=1` and
-     `INPUT_KEY_SERVICE=1`, so `enabled_accessibility_services` is
-     `com.gathin.tvhome/.HomeKeyService:com.gathin.tvhome/.InputKeyService`). On this unit `HomeKeyService` alone
-     never turned on Android's key filter (`dumpsys input` kept `InputFilterEnabled: false`); adding
-     `InputKeyService` did. The killer leaves the launcher alone and there are no prompts. The cost is the
-     known one: held volume steps once per press (`volume_pauses_filter` gets a ramp back after a tap).
+After a restart at the end of the session: all 24 packages of `debloat-keep-airplay.txt` plus `setupwraith` and
+launcherx were still disabled, Home was the launcher, Wi-Fi rejoined by itself and AirPlay came up again
+(`airplay_sys` listening on TCP 7000).
 
-   **Choose the key helper.** That was the owner's decision on this unit: held volume steps instead of ramping, in
-   exchange for every button working with no Allow prompts after HDMI use or a restart. Retire the add-on when you
-   switch (its accessibility service off, the app disabled with `pm disable-user`, the `log.tag.WindowManager` change
-   and its battery exemption undone). Its `keys.txt` can stay, in case you go back. Don't run
-   both: they would both answer the same press.
-4. **This unit's buttons** differ a little from the 65U88QG: the Live TV button logged keycode 297 here, and the
-   mapping was 297 to HDMI 3 (`input:com.vt.source.external/.hdmi.HdmiTvInputService/HW4`, a PS5), 172 to the Live
-   TV app, 190 to YouTube, 1503, 1562 and 1593 to Crunchyroll, Hulu and Max, the gear (83) to the launcher's quick
-   settings panel, and Apps (284) to Home. The gear (83, `KEYCODE_NOTIFICATION`) works on Home only: inside an app
-   `PhoneWindowManager` takes it before the accessibility filter sees it, with any helper. The theme's `config.json` keys:
+What differed from the other three:
 
-   ```json
-   "key_filter": true,
-   "settings_key_panel": true,
-   "settings_key_keycodes": [83],
-   "app_keys": [
-     "297:input:com.vt.source.external/.hdmi.HdmiTvInputService/HW4",
-     "172:com.vt.tv.tvcenter",
-     "190:com.google.android.youtube.tv",
-     "1503:com.crunchyroll.crunchyroid",
-     "1562:com.hulu.livingroomplus",
-     "1593:com.wbd.stream",
-     "83:com.gathin.tvhome/.QuickSettingsActivity",
-     "284:home"
-   ]
-   ```
+- **`debloat-keep-airplay.txt` went on first**, in its four batches with Google TV's home kept, and the Hisense tab
+  went once launcherx's data was cleared. The launcher came second, with `setupwraith` and launcherx disabled.
+- **AirPlay kept working** with `setupwraith` disabled, after the Wi-Fi network was forgotten and joined again.
+  That makes three units of four.
+- **The Live TV button logged keycode 297 here.** On the 65U88QG's remote it was 172, which another button sends
+  on this one.
+- **The launcher was built in Docker** (`tools/docker-build.sh`): the computer had no JDK.
 
-   Read your own keycodes with `logcat -s WindowManager:D` while pressing each button; injected keys don't count.
+### Remote buttons: key helpers, not the log reader
 
-Also learned on this unit:
+With launcherx disabled the app buttons are dead, as on the 65U88QG. Two ways bring them back, and only one held
+on this board.
+
+**The log reader was tried first.** [Remote buttons](https://github.com/Abner97/remote-buttons) (listed in
+[SHOWCASE.md](../../SHOWCASE.md)) reads the window manager's key lines and filters no keys, so held volume keeps
+ramping. Two things stopped it here:
+
+- On Android 14 every start of its `logcat` needs a one-time "Allow access to all device logs" on the TV.
+- Something on the firmware kills it, and the Live TV player (`com.vt.tv.tvcenter`) in the same second, about a
+  minute after an HDMI input is left. That cancels the Allow. Both processes logged `WIN DEATH` and "has died", and
+  `dumpsys activity exit-info` gives the same reason for both:
+
+  ```
+  reason=2 (SIGNALED) status=9
+  ```
+
+  Neither ActivityManager nor lmkd logged a "Killing" line, so the logs don't name the sender. It reached an app
+  uid and uid 1000 at once, so it runs as root; `vendor.vt.ham@1.0-service` is the likely one, unconfirmed. The
+  deviceidle whitelist did not keep the add-on alive, and nothing short of root would.
+
+So every HDMI session ended with dead buttons until the owner allowed the log again.
+
+**The launcher's key helpers are what stayed.** The killer leaves the launcher alone and nothing prompts. The owner
+accepted the known cost: held volume moves one step per press.
+
+- Both helpers have to be on (`INPUT_KEY_SERVICE=1 HOME_KEY_SERVICE=1 launcher/build-and-install.sh`), so that
+  `enabled_accessibility_services` lists `com.gathin.tvhome/.HomeKeyService` and
+  `com.gathin.tvhome/.InputKeyService`. `HomeKeyService` alone never turned on Android's key filter here
+  (`dumpsys input` kept `InputFilterEnabled: false`); adding `InputKeyService` did. Why is not known.
+- **It held through a restart**: both helpers were bound again with `InputFilterEnabled: true`, and nothing
+  prompted.
+- The owner's mapping, added to `config.json`:
+
+  ```json
+  "key_filter": true,
+  "settings_key_panel": true,
+  "settings_key_keycodes": [83],
+  "app_keys": [
+    "297:input:com.vt.source.external/.hdmi.HdmiTvInputService/HW4",
+    "172:com.vt.tv.tvcenter",
+    "190:com.google.android.youtube.tv",
+    "1503:com.crunchyroll.crunchyroid",
+    "1562:com.hulu.livingroomplus",
+    "1593:com.wbd.stream",
+    "284:home"
+  ]
+  ```
+
+  297 is the Live TV button on this remote, sent to HDMI 3 (`HW4`; `tools/tv.py 'dumpsys tv_input'` lists the
+  others). 172 is `KEYCODE_GUIDE`. 1503 is the Prime Video button; 1562 and 1593 are app buttons too, all three given
+  to other apps. 284 is Apps. The codes were read from `interceptKeyTi ... action=0` lines.
+- **The gear (83, `KEYCODE_NOTIFICATION`) opens the quick settings panel on Home only.** Inside an app the system
+  takes it for its own notification panel before the accessibility filter, with either helper.
+- **Don't run the log reader and the helpers together**: both would answer the same press. Going from one to the
+  other, turn the add-on's accessibility service off, `pm disable-user` it, and put `persist.log.tag.WindowManager`
+  and the deviceidle whitelist back.
+
+Read your own keycodes with `logcat -s WindowManager:D` while pressing each button. Injected keys don't count.
+
+<!-- fork-only:start -->
+### In this fork: Remote buttons on the TV
+
+This fork's launcher has a few things the original does not. None of them is needed for the quick path; build the
+launcher from this fork's `main` to get them.
+
+- **A Remote buttons screen** (`"remote_buttons_screen": true` in `config.json`, off by default). A Remote buttons
+  row in the quick settings panel opens a drawing of the U7SG remote. OK on a button picks what a press and a hold
+  do: any app, an HDMI input, the quick panel or one of the `app_keys` action words. A button whose key is not
+  known yet is learned from one real press, any button can be moved so the drawing matches another remote, and a
+  button's details show its key code. The choices are saved in the launcher's own files on top of `app_keys`, so
+  a theme push no longer erases them. The D-pad, OK, Back, Home, volume, Power and Mic stay locked. The owner
+  used it on this unit on 2026-12-06.
+- **More action words for `app_keys`**: `play_pause`, `play`, `pause`, `stop`, `next`, `previous`,
+  `fast_forward` and `rewind` go to whatever is playing, and `volume_up` and `volume_down` move the volume one
+  step. They are installed on this unit; not every one has been pressed yet.
+- **A button cannot send another button's key** (MENU, Channel up). Android keeps key injection for system apps,
+  and doing it through the TV's own ADB was turned down.
+- **A volume number** (`volume_badge`) was tried for the soundbar on ARC, where Google TV's bar shows none, and
+  switched off again: it trailed the press too far to be useful. The switch stays in the build, off by default.
+<!-- fork-only:end -->
+
+### Also learned on this unit
 
 - **No PS button from the TV remote.** Sony's remote sends it over Bluetooth, and the only CEC Root Menu the TV
   sends comes from Home, which Android keeps. Use the controller, the PS App, Sony's Media Remote or a universal
   remote that pairs with the console.
-- **No root.** There is no public method for this board, and the risks (a brick, Widevine dropping to L3, AirPlay
-  and Cast breaking) outweigh what it would fix.
-- **A theme push resets settings changed on the TV.** Put them in the theme's `config.json`.
-- **Don't turn Bluetooth off**: the remote is Bluetooth, and a toggle app cannot switch it back on under Android 14.
+- **A Bluetooth toggle add-on is no use here.** Android 13 and later stop an app from switching Bluetooth, and with
+  Bluetooth off the remote is gone.
+- **A remote that seemed frozen was its Bluetooth link dropping.** Reseating the batteries brought it back.
 - **With a soundbar on ARC** (absolute volume), Google TV's volume bar shows no number.
-- **A "frozen" remote was its Bluetooth link dropping.** Reseating the batteries brought it back.
+
+Not tested: a several-day run, antenna TV after batch 4, USB storage.
