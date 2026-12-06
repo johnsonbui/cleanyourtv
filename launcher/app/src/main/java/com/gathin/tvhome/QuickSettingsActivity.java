@@ -48,6 +48,11 @@ public final class QuickSettingsActivity extends Activity {
         // Through Home, so it rebuilds with the new choices when Launcher settings closes.
         addRow(rows, R.drawable.ic_home_settings, R.string.launcher_settings, 0,
                 new Intent(this, MainActivity.class).setAction(MainActivity.ACTION_LAUNCHER_SETTINGS));
+        // remote_buttons_screen (local change): Config.load sets the flag; Home has loaded it by now.
+        Config.load(this);
+        if (Config.remoteButtonsScreen) {
+            addRow(rows, R.drawable.ic_input, R.string.remote_buttons, 0, new Intent(this, RemoteButtonsActivity.class));
+        }
         rows.getChildAt(0).requestFocus();
     }
 

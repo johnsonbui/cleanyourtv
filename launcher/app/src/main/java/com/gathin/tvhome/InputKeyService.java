@@ -126,8 +126,24 @@ public class InputKeyService extends AccessibilityService {
         return false;
     }
 
+    /** Set by Remote buttons while it waits for a button to learn; it sees every key first and consumes it. */
+    static java.util.function.Predicate<KeyEvent> learner;
+
+    /** Remote buttons saved a change: read app_keys again without rebinding the service. */
+    void reloadKeys() {
+        Config config = Config.load(this);
+        appKeys = RemoteKeys.parseAppKeys(config.appKeys);
+        appScancodes = RemoteKeys.parseAppScancodes(config.appKeys);
+        holdAppKeys = RemoteKeys.parseHoldAppKeys(config.appKeys);
+        holdAppScancodes = RemoteKeys.parseHoldAppScancodes(config.appKeys);
+        frontAppKeys = RemoteKeys.parseFrontAppKeys(config.appKeys);
+        frontAppScancodes = RemoteKeys.parseFrontAppScancodes(config.appKeys);
+    }
+
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
+        java.util.function.Predicate<KeyEvent> learning = learner;
+        if (learning != null && learning.test(event)) return true;
         // volume_badge: show the number on the key press itself; the volume broadcast lands later (CEC round-trip).
         int code = event.getKeyCode();
         if (volumeBadge != null && event.getAction() == KeyEvent.ACTION_DOWN

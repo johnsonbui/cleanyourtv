@@ -158,4 +158,44 @@
     <string name="clock_format_system">System</string>
     <string name="clock_format_12">12-hour</string>
     <string name="clock_format_24">24-hour</string>
+
+    <!-- Remote buttons (remote_buttons_screen, local change) -->
+    <string name="remote_buttons">Remote buttons</string>
+    <string name="remote_buttons_help">Pick a button, press OK, then choose what it does. Changes work right away.</string>
+    <string name="remote_press">Press: %1$s</string>
+    <string name="remote_hold">Hold: %1$s</string>
+    <string name="remote_hold_none">Same as press</string>
+    <string name="remote_pick_press">%1$s: press</string>
+    <string name="remote_pick_hold">%1$s: hold</string>
+    <string name="remote_set_here">Set on this screen</string>
+    <string name="remote_from_theme">From your theme</string>
+    <string name="remote_reset">Undo my changes to this button</string>
+    <string name="remote_forget">Forget this button</string>
+    <string name="remote_other_buttons">Other buttons</string>
+    <string name="remote_button_n">Button %1$s</string>
+    <string name="remote_teach">Teach a button</string>
+    <string name="remote_teach_help">Press OK here, then press the remote button you want to change.</string>
+    <string name="remote_teach_now">Press a button on the remote now…</string>
+    <string name="remote_teach_back">Back cancels.</string>
+    <string name="remote_teach_cancelled">No button learned.</string>
+    <string name="remote_locked_nav">Locked so you can always move around and get back.</string>
+    <string name="remote_locked_volume">Locked so volume keeps working as it does now.</string>
+    <string name="remote_locked_system">Android handles this button itself.</string>
+    <string name="remote_saved">Saved</string>
+    <string name="remote_save_failed">Could not save</string>
+    <string name="remote_target_normal">Normal (what the TV does)</string>
+    <string name="remote_target_nothing">Do nothing</string>
+    <string name="remote_target_quick_panel">Quick panel</string>
+    <string name="remote_target_home">Home</string>
+    <string name="remote_target_back">Back</string>
+    <string name="remote_target_inputs">Input switcher</string>
+    <string name="remote_target_library">App library</string>
+    <string name="remote_target_mute">Mute</string>
+    <string name="remote_target_sleep">Sleep</string>
+    <string name="remote_target_screensaver">Screensaver</string>
+    <string name="remote_target_settings">TV settings</string>
+    <string name="remote_target_network">Network settings</string>
+    <string name="remote_target_recents">Recent apps</string>
+    <string name="remote_target_input">Input: %1$s</string>
+    <string name="remote_target_app">App: %1$s</string>
 </resources>
