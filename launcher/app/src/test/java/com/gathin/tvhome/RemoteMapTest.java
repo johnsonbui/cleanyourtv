@@ -48,10 +48,21 @@ public class RemoteMapTest {
         map.names.put("scan:490", "Red button");
         map.chosen.put("scan:490", "home");
         map.chosen.put("hold:83", "");
+        map.learned.put("disney", "1562");
+        map.learned.put("kid", "");
+        map.layout = "power,input;vol,chup+chdown";
         RemoteMap back = RemoteMap.parse(map.format());
         assertEquals(map.names, back.names);
         assertEquals(map.chosen, back.chosen);
+        assertEquals(map.learned, back.learned);
+        assertEquals(map.layout, back.layout);
         assertEquals(0, RemoteMap.parse("garbage\n\n#x\ty").chosen.size());
+    }
+
+    @Test public void layoutRoundTripsAndDropsEmpties() {
+        List<List<String>> rows = RemoteMap.rows("a, b;;c+d,,e; ");
+        assertEquals(Arrays.asList(Arrays.asList("a", "b"), Arrays.asList("c+d", "e")), rows);
+        assertEquals("a,b;c+d,e", RemoteMap.layout(rows));
     }
 
     @Test public void slotForPrefersTheKeycode() {
