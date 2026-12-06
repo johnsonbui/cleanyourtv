@@ -4,8 +4,9 @@ Google TV on Android 14, US. The list is in `debloat.txt`. This page covers conn
 
 ## Quick path
 
-The short version for a U7SG on this firmware, in the order that worked. Four units are written up below; each step
-names the section with the detail.
+The short version for a U7 or U7SG on this firmware (`wutaishan`; `ro.vt.product.model` 65U75SUA on the two
+65U7SG units), in the order that worked. Four units are written up below; each step names the section with the
+detail.
 
 1. **Connect over Wireless debugging.** Port 5555 is closed. Pair with the code, connect to the port on the main
    Wireless debugging screen and point the tools at it ([Connecting](#connecting), `tools/native-adb.md`). The port
@@ -181,10 +182,14 @@ Switch Wireless and USB debugging off when you are done.
 
 Not tested: CEC, a soundbar, USB storage.
 
-## Fourth unit: Hisense U7SG
+## Fourth unit: Hisense 65U7SG (65U75SUA)
 
-A fourth U7SG (`wutaishan`, Google TV 14, US) followed the quick path above on 2026-12-05. It is a one-session
-report, not lived with for several days yet.
+A second 65U7SG (`ro.vt.product.model` 65U75SUA, `wutaishan`, Google TV 14, build `UKN6.251123.001.049`, US)
+followed the quick path above on 2026-12-05. It is a one-session report, not lived with for several days yet.
+
+After a restart at the end of the session: all 24 packages of `debloat-keep-airplay.txt` plus `setupwraith` and
+launcherx were still disabled, Home was the launcher, Wi-Fi rejoined by itself and AirPlay came up again
+(`airplay_sys` listening on TCP 7000).
 
 What differed from the other three:
 
@@ -205,20 +210,28 @@ on this board.
 ramping. Two things stopped it here:
 
 - On Android 14 every start of its `logcat` needs a one-time "Allow access to all device logs" on the TV.
-- A Hisense system service (most likely `vendor.vt.ham`) force-stops it, and the Live TV player with it, one to two
-  minutes after an HDMI input opens. That cancels the Allow. The deviceidle whitelist did not keep it alive, and the
-  service runs with system rights, so nothing short of root stops it.
+- Something on the firmware kills it, and the Live TV player (`com.vt.tv.tvcenter`) in the same second, about a
+  minute after an HDMI input is left. That cancels the Allow. Both processes logged `WIN DEATH` and "has died", and
+  `dumpsys activity exit-info` gives the same reason for both:
+
+  ```
+  reason=2 (SIGNALED) status=9
+  ```
+
+  Neither ActivityManager nor lmkd logged a "Killing" line, so the logs don't name the sender. It reached an app
+  uid and uid 1000 at once, so it runs as root; `vendor.vt.ham@1.0-service` is the likely one, unconfirmed. The
+  deviceidle whitelist did not keep the add-on alive, and nothing short of root would.
 
 So every HDMI session ended with dead buttons until the owner allowed the log again.
 
 **The launcher's key helpers are what stayed.** The killer leaves the launcher alone and nothing prompts. The owner
 accepted the known cost: held volume moves one step per press.
 
-- Both helpers have to be on: `enabled_accessibility_services` is
-  `com.gathin.tvhome/.HomeKeyService:com.gathin.tvhome/.InputKeyService`. `HomeKeyService` alone never turned on
+- Both helpers have to be on (`INPUT_KEY_SERVICE=1 HOME_KEY_SERVICE=1 launcher/build-and-install.sh`), so that
+  `enabled_accessibility_services` is `com.gathin.tvhome/.HomeKeyService:com.gathin.tvhome/.InputKeyService`. `HomeKeyService` alone never turned on
   Android's key filter here (`dumpsys input` kept `InputFilterEnabled: false`); adding `InputKeyService` did.
-- **It held through a restart**: both helpers were bound again with the key filter on, Home stayed on the launcher,
-  Wi-Fi came back by itself and nothing prompted.
+- **It held through a restart**: both helpers were bound again with `InputFilterEnabled: true`, and nothing
+  prompted.
 - The mapping is in the theme's `config.json`:
 
   ```json
@@ -226,7 +239,6 @@ accepted the known cost: held volume moves one step per press.
   "settings_key_panel": true,
   "settings_key_keycodes": [83],
   "app_keys": [
-    "83:com.gathin.tvhome/.QuickSettingsActivity",
     "297:input:com.vt.source.external/.hdmi.HdmiTvInputService/HW4",
     "172:com.vt.tv.tvcenter",
     "190:com.google.android.youtube.tv",
@@ -237,10 +249,11 @@ accepted the known cost: held volume moves one step per press.
   ]
   ```
 
-  297 is the Live TV button, sent to HDMI 3 (`HW4`; `tools/tv.py 'dumpsys tv_input'` lists the others). 1503, 1562
-  and 1593 are app buttons given to other apps. 284 is Apps.
-- **The gear (83, `KEYCODE_NOTIFICATION`) opens the quick settings panel on Home only.** Inside an app
-  `PhoneWindowManager` takes it before the accessibility filter, with either helper.
+  297 is the Live TV button on this remote, sent to HDMI 3 (`HW4`; `tools/tv.py 'dumpsys tv_input'` lists the
+  others). 172 is `KEYCODE_GUIDE`. 1503 is the Prime Video button; 1562 and 1593 are app buttons too, all three given
+  to other apps. 284 is Apps. The codes were read from `interceptKeyTi ... action=0` lines.
+- **The gear (83, `KEYCODE_NOTIFICATION`) opens the quick settings panel on Home only.** Inside an app the system
+  takes it for its own notification panel before the accessibility filter, with either helper.
 - **Don't run the log reader and the helpers together**: both would answer the same press. Going from one to the
   other, turn the add-on's accessibility service off, `pm disable-user` it, and put `persist.log.tag.WindowManager`
   and the deviceidle whitelist back.
