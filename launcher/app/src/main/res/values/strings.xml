@@ -161,7 +161,17 @@
 
     <!-- Remote buttons (remote_buttons_screen, local change) -->
     <string name="remote_buttons">Remote buttons</string>
-    <string name="remote_buttons_help">Pick a button, press OK, then choose what it does. Changes work right away.</string>
+    <string name="remote_buttons_help">Pick a button and press OK to change what it does or move it. Changes work right away.</string>
+    <string name="remote_not_learned">This button\'s key isn\'t known yet. Press OK, then press this button on the remote.</string>
+    <string name="remote_not_learned_short">OK to learn</string>
+    <string name="remote_learn">Learn this button</string>
+    <string name="remote_learn_again">Learn this button again</string>
+    <string name="remote_teach_for">Press %1$s on the remote now…</string>
+    <string name="remote_move">Move this button</string>
+    <string name="remote_move_help">Move it with the arrows. OK or Back puts it down.</string>
+    <string name="remote_move_hint">Press OK to move it.</string>
+    <string name="remote_reset_layout">Reset layout</string>
+    <string name="remote_reset_layout_message">Put every button back where it is on the Hisense remote? Button actions stay as they are.</string>
     <string name="remote_press">Press: %1$s</string>
     <string name="remote_hold">Hold: %1$s</string>
     <string name="remote_hold_none">Same as press</string>
@@ -184,6 +194,7 @@
     <string name="remote_saved">Saved</string>
     <string name="remote_save_failed">Could not save</string>
     <string name="remote_target_normal">Normal (what the TV does)</string>
+    <string name="remote_target_normal_short">Normal</string>
     <string name="remote_target_nothing">Do nothing</string>
     <string name="remote_target_quick_panel">Quick panel</string>
     <string name="remote_target_home">Home</string>
@@ -191,6 +202,15 @@
     <string name="remote_target_inputs">Input switcher</string>
     <string name="remote_target_library">App library</string>
     <string name="remote_target_mute">Mute</string>
+    <string name="remote_target_play_pause">Play / Pause</string>
+    <string name="remote_target_next">Next</string>
+    <string name="remote_target_previous">Previous</string>
+    <string name="remote_target_fast_forward">Fast-forward</string>
+    <string name="remote_target_rewind">Rewind</string>
+    <string name="remote_target_stop">Stop</string>
+    <string name="remote_target_volume_up">Volume up</string>
+    <string name="remote_target_volume_down">Volume down</string>
+    <string name="remote_key_code">Key code %1$s</string>
     <string name="remote_target_sleep">Sleep</string>
     <string name="remote_target_screensaver">Screensaver</string>
     <string name="remote_target_settings">TV settings</string>

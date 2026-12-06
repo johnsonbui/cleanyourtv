@@ -163,6 +163,17 @@ public class RemoteKeysTest {
         assertFalse(RemoteKeys.isAction("Mute"));
     }
 
+    @Test public void mediaAndVolumeWordsAreActions() {
+        for (String word : new String[]{"play_pause", "play", "pause", "stop", "next", "previous", "fast_forward",
+                "rewind", "volume_up", "volume_down"}) {
+            assertTrue(word, RemoteKeys.isAction(word));
+        }
+        assertEquals(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, RemoteKeys.mediaKey("play_pause"));
+        assertEquals(android.view.KeyEvent.KEYCODE_MEDIA_NEXT, RemoteKeys.mediaKey("next"));
+        assertEquals(0, RemoteKeys.mediaKey("volume_up"));
+        assertEquals(0, RemoteKeys.mediaKey("com.spotify.tv.android"));
+    }
+
     @Test public void globalActions() {
         assertEquals(AccessibilityService.GLOBAL_ACTION_BACK, RemoteKeys.globalAction("back", 26));
         assertEquals(AccessibilityService.GLOBAL_ACTION_HOME, RemoteKeys.globalAction("home", 26));

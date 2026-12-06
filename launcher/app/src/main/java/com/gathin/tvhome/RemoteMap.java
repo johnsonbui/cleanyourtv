@@ -20,8 +20,9 @@ import java.util.regex.Pattern;
  * Button choices made on the TV in Remote buttons (RemoteButtonsActivity), kept apart from the theme so a theme push
  * does not erase them. They sit on top of app_keys: each choice replaces the theme's entry for the same slot (a
  * button's tap, its "hold:" or its "front:" entry), and a cleared choice drops the theme's entry, so the button
- * does what Android does with it. Stored as lines in the app's private files: "slot\ttarget" for a choice and
- * "#name\tslot\tlabel" for a button that was taught on the TV.
+ * does what Android does with it. Stored as lines in the app's private files: "slot\ttarget" for a choice,
+ * "#name\tslot\tlabel" for a button that was taught on the TV, "#key\tid\tslot" for a drawn button whose key was
+ * learned ("" when it was unlearned), and "#layout\trows" for a rearranged drawing.
  */
 final class RemoteMap {
     static final String FILE_NAME = "remote_keys.txt";
@@ -33,6 +34,10 @@ final class RemoteMap {
     final Map<String, String> chosen = new LinkedHashMap<>();
     /** tap slot ("297", "scan:490") -> label, for buttons taught on the TV. */
     final Map<String, String> names = new LinkedHashMap<>();
+    /** drawn button id -> tap slot learned on the TV ("" = not known). */
+    final Map<String, String> learned = new LinkedHashMap<>();
+    /** The drawing's rows, "a,b;c+d,e" (a "+" stacks buttons in one place), or null for the built-in one. */
+    String layout;
 
     /**
      * The slot and target of an app_keys entry: {"hold:297", "input:..."}, or null for an entry app_keys would skip.
@@ -116,6 +121,10 @@ final class RemoteMap {
             String[] parts = line.split("\t", -1);
             if (parts.length == 3 && parts[0].equals("#name")) {
                 if (!parts[1].trim().isEmpty() && !parts[2].trim().isEmpty()) map.names.put(parts[1].trim(), parts[2].trim());
+            } else if (parts.length == 3 && parts[0].equals("#key")) {
+                if (!parts[1].trim().isEmpty()) map.learned.put(parts[1].trim(), parts[2].trim());
+            } else if (parts.length == 2 && parts[0].equals("#layout")) {
+                if (!parts[1].trim().isEmpty()) map.layout = parts[1].trim();
             } else if (parts.length == 2 && !parts[0].trim().isEmpty() && !parts[0].startsWith("#")) {
                 map.chosen.put(parts[0].trim(), parts[1].trim());
             }
@@ -128,8 +137,34 @@ final class RemoteMap {
         for (Map.Entry<String, String> name : names.entrySet()) {
             out.append("#name\t").append(name.getKey()).append('\t').append(clean(name.getValue())).append('\n');
         }
+        for (Map.Entry<String, String> key : learned.entrySet()) {
+            out.append("#key\t").append(clean(key.getKey())).append('\t').append(clean(key.getValue())).append('\n');
+        }
+        if (layout != null) out.append("#layout\t").append(clean(layout)).append('\n');
         for (Map.Entry<String, String> choice : chosen.entrySet()) {
             out.append(clean(choice.getKey())).append('\t').append(clean(choice.getValue())).append('\n');
+        }
+        return out.toString();
+    }
+
+    /** "a,b;c+d" -> rows of cells; a cell's buttons are split by "+". Empty cells and rows are dropped. */
+    static List<List<String>> rows(String layout) {
+        List<List<String>> rows = new ArrayList<>();
+        if (layout == null) return rows;
+        for (String row : layout.split(";")) {
+            List<String> cells = new ArrayList<>();
+            for (String cell : row.split(",")) if (!cell.trim().isEmpty()) cells.add(cell.trim());
+            if (!cells.isEmpty()) rows.add(cells);
+        }
+        return rows;
+    }
+
+    static String layout(List<List<String>> rows) {
+        StringBuilder out = new StringBuilder();
+        for (List<String> row : rows) {
+            if (row.isEmpty()) continue;
+            if (out.length() > 0) out.append(';');
+            out.append(String.join(",", row));
         }
         return out.toString();
     }
