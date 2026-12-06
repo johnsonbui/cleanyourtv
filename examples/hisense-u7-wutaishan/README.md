@@ -1,6 +1,7 @@
 # Hisense U7 (55U7SG, wutaishan)
 
-Google TV on Android 14, US. The list is in `debloat.txt`. This page covers connecting, the remote and the launcher settings.
+Google TV on Android 14, US. The lists are `debloat.txt` and `debloat-keep-airplay.txt`. This page covers
+connecting, the remote and the launcher settings. New to this set? Start with the quick path.
 
 ## Quick path
 
@@ -22,9 +23,12 @@ detail.
 
    `debloat.txt` is the first unit's shorter list, written for the launcher. `debloat-keep-airplay.txt` is the
    longer one that leaves `setupwraith` and Google TV's home alone, and it is the one to start from either way.
+   It keeps AirPlay, Cast, Assistant, DLNA, the streaming apps, firmware updates, Live TV and the inputs; its header
+   says which packages those are.
 4. **Apply `debloat-keep-airplay.txt` one batch at a time** (comment out the later batches), restarting after each
-   and checking AirPlay, Cast, an HDMI input and the remote. Clear Google TV home's data if the Hisense tab is
-   still drawn. Stop here for the first row of the table.
+   and checking AirPlay, Cast, an HDMI input and the remote. If the Hisense tab is still drawn afterwards, clear
+   Google TV home's data (`pm clear com.google.android.apps.tv.launcherx`). Stop here for the first row of the
+   table.
 5. **Forget the Wi-Fi network and join it again** before anything touches `setupwraith`: it owned the saved network
    on every unit that checked. `dumpsys wifi | grep -o 'cname=[^ ]*'` has to show `android.uid.system:1000`.
 6. **Install the launcher**, then disable `setupwraith`: uncomment the last line of `debloat-keep-airplay.txt` and
@@ -33,17 +37,35 @@ detail.
    `tools/theme.sh examples/hisense-u7-wutaishan`.
 7. **Check AirPlay from an Apple device.** If your unit is the one in four that stops advertising, either go back
    (`tools/restore.sh` with the Undo line of the list) or use an AirPlay receiver app.
-8. **Bring the remote's app buttons back** with the launcher's key helpers and `app_keys`
+8. **Bring the remote's app buttons back.** Install with both key helpers on, and add `"key_filter": true` and
+   your own `app_keys` to `config.json` before pushing it
    ([Remote buttons on the fourth unit](#remote-buttons-key-helpers-not-the-log-reader)). Held volume then moves one
-   step per press; that is the trade.
-9. **Switch Wireless debugging off** when you are done.
+   step per press; that is the trade. To keep the ramp instead, leave `config.json` as it is and skip the helpers:
+   the app buttons other than Netflix stay dead.
+9. **Switch Wireless debugging off** when you are done, and check the port with `tools/adb-closed.py`.
+
+The same path as commands, with `TV_HOST` and `TV_ADB_BINARY` exported:
+
+```bash
+adb pair <tv ip>:<pairing port>                # 1, code from "Pair device with pairing code"
+adb connect <tv ip>:<port>                     # the port on the main Wireless debugging screen
+export TV_ADB_BINARY="$(command -v adb)" TV_HOST=<tv ip>:<port>
+tools/venv/bin/python -I tools/tv.py --probe   # 2
+tools/disable.sh examples/hisense-u7-wutaishan/debloat-keep-airplay.txt   # 4, once per batch
+tools/docker-build.sh                          # 6, or build natively and drop SKIP_BUILD
+INPUT_KEY_SERVICE=1 HOME_KEY_SERVICE=1 SKIP_BUILD=1 launcher/build-and-install.sh   # 6 and 8
+tools/disable.sh examples/hisense-u7-wutaishan/debloat-keep-airplay.txt   # 6, with the last line uncommented
+tools/theme.sh examples/hisense-u7-wutaishan   # 6 and 8
+tools/adb-closed.py <tv ip> <port>             # 9, after the toggle is off
+```
 
 What to expect afterwards:
 
 - Netflix, Input and the custom app button work with no helper. The other app buttons need step 8.
 - The gear only works on Home. Inside an app Android takes it before any helper sees it.
 - AirPlay and Cast take a while to come up after a restart.
-- A theme push replaces the settings changed on the TV, so keep yours in the theme's `config.json`.
+- A theme push replaces the launcher settings changed on the TV (columns, dock opacity and the like), so keep
+  yours in `config.json`.
 - Leave `com.vt.tv.smartsense*` and `com.vt.tv.aiot*` enabled (Recovery on a related board), and Bluetooth on (the
   remote is Bluetooth).
 
@@ -197,7 +219,8 @@ What differed from the other three:
   went once launcherx's data was cleared. The launcher came second, with `setupwraith` and launcherx disabled.
 - **AirPlay kept working** with `setupwraith` disabled, after the Wi-Fi network was forgotten and joined again.
   That makes three units of four.
-- **The Live TV button logged keycode 297 here**, not 172.
+- **The Live TV button logged keycode 297 here.** On the 65U88QG's remote it was 172, which another button sends
+  on this one.
 - **The launcher was built in Docker** (`tools/docker-build.sh`): the computer had no JDK.
 
 ### Remote buttons: key helpers, not the log reader
@@ -228,11 +251,12 @@ So every HDMI session ended with dead buttons until the owner allowed the log ag
 accepted the known cost: held volume moves one step per press.
 
 - Both helpers have to be on (`INPUT_KEY_SERVICE=1 HOME_KEY_SERVICE=1 launcher/build-and-install.sh`), so that
-  `enabled_accessibility_services` is `com.gathin.tvhome/.HomeKeyService:com.gathin.tvhome/.InputKeyService`. `HomeKeyService` alone never turned on
-  Android's key filter here (`dumpsys input` kept `InputFilterEnabled: false`); adding `InputKeyService` did.
+  `enabled_accessibility_services` lists `com.gathin.tvhome/.HomeKeyService` and
+  `com.gathin.tvhome/.InputKeyService`. `HomeKeyService` alone never turned on Android's key filter here
+  (`dumpsys input` kept `InputFilterEnabled: false`); adding `InputKeyService` did. Why is not known.
 - **It held through a restart**: both helpers were bound again with `InputFilterEnabled: true`, and nothing
   prompted.
-- The mapping is in the theme's `config.json`:
+- The owner's mapping, added to `config.json`:
 
   ```json
   "key_filter": true,
@@ -269,7 +293,5 @@ Read your own keycodes with `logcat -s WindowManager:D` while pressing each butt
   Bluetooth off the remote is gone.
 - **A remote that seemed frozen was its Bluetooth link dropping.** Reseating the batteries brought it back.
 - **With a soundbar on ARC** (absolute volume), Google TV's volume bar shows no number.
-- **A theme push replaced the settings changed on the TV** (columns, dock opacity, greeting). They went into the
-  theme's `config.json`.
 
 Not tested: a several-day run, antenna TV after batch 4, USB storage.
