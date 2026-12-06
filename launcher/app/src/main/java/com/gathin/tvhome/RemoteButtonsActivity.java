@@ -144,6 +144,13 @@ public final class RemoteButtonsActivity extends Activity {
     private long lastEventTime = -1;
     private int lastAction = -1;
     private final Runnable teachTimeout = () -> stopTeaching(R.string.remote_teach_cancelled);
+    /**
+     * Unhooks the helpers a moment after teaching ends. Not at once: both helpers see every key, and the second one
+     * gets the learned button's UP after the first ended teaching; unhooked, it would open the button's old target.
+     */
+    private final Runnable unhook = () -> {
+        if (!teaching) InputKeyService.learner = null;
+    };
 
     @Override
     protected void onCreate(Bundle state) {
@@ -774,6 +781,7 @@ public final class RemoteButtonsActivity extends Activity {
         teaching = true;
         teachFor = forId;
         learnedSlot = null;
+        handler.removeCallbacks(unhook);
         InputKeyService.learner = this::learn;
         Key key = forId != null ? keyFor(forId) : null;
         detailTitle.setText(key != null ? key.name : getString(R.string.remote_teach));
@@ -788,8 +796,9 @@ public final class RemoteButtonsActivity extends Activity {
     private void stopTeaching(int message) {
         teaching = false;
         learnedSlot = null;
-        InputKeyService.learner = null;
         handler.removeCallbacks(teachTimeout);
+        handler.removeCallbacks(unhook);
+        handler.postDelayed(unhook, 1500);
         if (message != 0) handler.post(() -> {
             detailPress.setText(message);
             detailNote.setText("");
@@ -801,13 +810,14 @@ public final class RemoteButtonsActivity extends Activity {
      * same event, so a repeat of the last one is consumed without counting twice.
      */
     private synchronized boolean learn(KeyEvent event) {
+        // The other helper's copy of a key already taken, even the UP that ended teaching.
+        if (event.getEventTime() == lastEventTime && event.getAction() == lastAction) return true;
         if (!teaching) return false;
         int code = event.getKeyCode();
         if (code == KeyEvent.KEYCODE_HOME || code == KeyEvent.KEYCODE_VOLUME_UP
                 || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_POWER) {
             return false;   // these keep working while the screen waits
         }
-        if (event.getEventTime() == lastEventTime && event.getAction() == lastAction) return true;
         lastEventTime = event.getEventTime();
         lastAction = event.getAction();
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
