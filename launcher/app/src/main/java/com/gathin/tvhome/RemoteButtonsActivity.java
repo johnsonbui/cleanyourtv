@@ -63,12 +63,9 @@ public final class RemoteButtonsActivity extends Activity {
 
     /** The remote, top to bottom (Hisense Google TV remote as seen on the U7SG; anything else is taught). */
     private static final Key[][] REMOTE = {
-            {locked("Power", R.string.remote_locked_system), new Key("Input", "178")},
-            {locked("Mic", R.string.remote_locked_system)},
-            {locked("▲", R.string.remote_locked_nav)},
-            {locked("◀", R.string.remote_locked_nav), locked("OK", R.string.remote_locked_nav),
-                    locked("▶", R.string.remote_locked_nav)},
-            {locked("▼", R.string.remote_locked_nav)},
+            {locked("Power", R.string.remote_locked_system), new Key("Input", "178"),
+                    locked("Mic", R.string.remote_locked_system)},
+            {locked("D-pad · OK", R.string.remote_locked_nav)},
             {locked("Back", R.string.remote_locked_nav), locked("Home", R.string.remote_locked_nav),
                     new Key("Settings", "83")},
             {locked("Volume", R.string.remote_locked_volume), new Key("Mute", "164"),
@@ -222,13 +219,13 @@ public final class RemoteButtonsActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
         root.setBackgroundColor(0xFF101419);
-        root.setPadding(dp(56), dp(32), dp(56), dp(32));
+        root.setPadding(dp(56), dp(24), dp(56), dp(24));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
         remote = new LinearLayout(this);
         remote.setOrientation(LinearLayout.VERTICAL);
-        remote.setPadding(dp(18), dp(18), dp(18), dp(18));
+        remote.setPadding(dp(14), dp(14), dp(14), dp(14));
         GradientDrawable body = new GradientDrawable();
         body.setColor(0xFF1B2029);
         body.setCornerRadius(dp(36));
@@ -293,7 +290,7 @@ public final class RemoteButtonsActivity extends Activity {
         others.removeAll(drawn);
         if (!others.isEmpty()) {
             TextView header = text(getString(R.string.remote_other_buttons), 14, 0x99FFFFFF);
-            header.setPadding(dp(8), dp(16), 0, dp(4));
+            header.setPadding(dp(8), dp(10), 0, dp(2));
             remote.addView(header);
             LinearLayout line = null;
             for (int i = 0; i < others.size(); i++) {
@@ -324,11 +321,16 @@ public final class RemoteButtonsActivity extends Activity {
             detailHold.setText("");
             detailNote.setText("");
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(56));
-        lp.topMargin = dp(16);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(46));
+        lp.topMargin = dp(10);
         remote.addView(teach, lp);
         if (focus == null) focus = firstFree();
         if (focus != null) focus.requestFocus();
+        // Start scrolled to the top, so the first row is never cut off; focus moves scroll it as needed.
+        if (remote.getParent() instanceof ScrollView && keep == null) {
+            ScrollView scroll = (ScrollView) remote.getParent();
+            scroll.post(() -> scroll.scrollTo(0, 0));
+        }
     }
 
     private View firstFree() {
@@ -345,8 +347,8 @@ public final class RemoteButtonsActivity extends Activity {
     }
 
     private LinearLayout.LayoutParams cell() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(62), 1);
-        lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(50), 1);
+        lp.setMargins(dp(3), dp(3), dp(3), dp(3));
         return lp;
     }
 
@@ -416,7 +418,7 @@ public final class RemoteButtonsActivity extends Activity {
     private String shortly(String slot) {
         String tap = current.get(slot);
         String hold = current.get("hold:" + slot);
-        String text = tap == null ? getString(R.string.remote_target_normal) : describe(tap);
+        String text = tap == null ? getString(R.string.remote_target_normal_short) : describe(tap);
         int colon = text.indexOf(": ");
         if (colon > 0 && colon < 8) text = text.substring(colon + 2);   // "App: YouTube" -> "YouTube"
         return hold != null ? text + " · ⏱" : text;

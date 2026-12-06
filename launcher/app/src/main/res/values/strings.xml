@@ -184,6 +184,7 @@
     <string name="remote_saved">Saved</string>
     <string name="remote_save_failed">Could not save</string>
     <string name="remote_target_normal">Normal (what the TV does)</string>
+    <string name="remote_target_normal_short">Normal</string>
     <string name="remote_target_nothing">Do nothing</string>
     <string name="remote_target_quick_panel">Quick panel</string>
     <string name="remote_target_home">Home</string>
