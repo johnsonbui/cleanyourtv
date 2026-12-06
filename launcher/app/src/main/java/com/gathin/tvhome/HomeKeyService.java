@@ -262,6 +262,17 @@ public class HomeKeyService extends AccessibilityService {
         if (gamepads == null) gamepads = GamepadPassthrough.start(this, config);
     }
 
+    /** Remote buttons saved a change: read app_keys again without rebinding the service. */
+    void reloadKeys() {
+        Config config = Config.load(this);
+        appKeys = RemoteKeys.parseAppKeys(config.appKeys);
+        appScancodes = RemoteKeys.parseAppScancodes(config.appKeys);
+        frontAppKeys = RemoteKeys.parseFrontAppKeys(config.appKeys);
+        frontAppScancodes = RemoteKeys.parseFrontAppScancodes(config.appKeys);
+        holdAppKeys = RemoteKeys.parseHoldAppKeys(config.appKeys);
+        holdAppScancodes = RemoteKeys.parseHoldAppScancodes(config.appKeys);
+    }
+
     /** A tap's target: the "front:" entry while the button's own app is already in front, else the usual one. */
     private String inFront(Map<Integer, String> keys, Map<Integer, String> front, int code) {
         return RemoteKeys.tap(keys.get(code), front.get(code));
@@ -281,6 +292,9 @@ public class HomeKeyService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
+        // Remote buttons is learning a button: it takes the press (both helpers ask; it answers each press once).
+        java.util.function.Predicate<KeyEvent> learning = InputKeyService.learner;
+        if (learning != null && learning.test(event)) return true;
         // power_on_home: the first key after power-on hands the TV to the user (power and wake keys don't count).
         if (powerOnUntil != 0 && event.getAction() == KeyEvent.ACTION_DOWN
                 && event.getKeyCode() != KeyEvent.KEYCODE_POWER && event.getKeyCode() != KeyEvent.KEYCODE_WAKEUP) {

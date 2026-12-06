@@ -24,6 +24,10 @@
 
     <!-- Android 11+ package visibility: lets the launcher list the TV apps it shows as tiles, and the
          apps that declare a module card (docs/specs/card.md). -->
+    <permission
+        android:name="com.gathin.tvhome.permission.OPEN_QUICK_SETTINGS"
+        android:protectionLevel="signature" />
+
     <queries>
         <!-- Fire TV: the Appstore advertises only a LAUNCHER activity, so it is added to the grid separately. -->
         <package android:name="com.amazon.venezia" />
@@ -133,14 +137,23 @@
         <!-- Remote Settings button panel (settings_key_panel); own task so the app behind stays put.
              No screenOrientation: a translucent activity may not request one on Android 8.0 (API 26),
              which throws IllegalStateException in onCreate (#1122); a TV is landscape anyway. -->
+        <!-- Local change: exported behind a signature permission, so only apps signed with this launcher's key
+             (the Remote buttons add-on) can open the panel from the remote's gear without a key helper. -->
         <activity
             android:name=".QuickSettingsActivity"
-            android:exported="false"
+            android:exported="true"
+            android:permission="com.gathin.tvhome.permission.OPEN_QUICK_SETTINGS"
             android:taskAffinity=""
             android:launchMode="singleTop"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+        <!-- Remote buttons (remote_buttons_screen, local change), from the quick panel. -->
+        <activity
+            android:name=".RemoteButtonsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape" />
         <activity
             android:name=".HomeSettingsActivity"
             android:exported="false"
