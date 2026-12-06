@@ -2,8 +2,9 @@
 # A variant of debloat.txt for an owner who keeps native AirPlay: setupwraith and Google TV's home (launcherx)
 # both stay enabled and no launcher is installed, so the home screen is still Google TV's, minus the Hisense tab.
 #
-# Status: applied 2026-12-05 on a fourth unit in the four batches below (README.md, "Fourth
-# unit"). A one-session report, not lived with for several days yet. Built from debloat.txt plus the extras the
+# Status: applied 2026-12-05 on a second 65U7SG (65U75SUA) in the four batches below (README.md, "Fourth unit").
+# Restarted afterwards: all 24 packages stayed disabled, Home came up, Wi-Fi rejoined by itself and AirPlay
+# advertised again. A one-session report, not lived with for several days yet. Built from debloat.txt plus the extras the
 # 65U7SG unit ran for four weeks (README.md, "Third unit"). Apply one batch at a time (comment out the later
 # batches), checking AirPlay, Cast, YouTube, Spotify, Apple Music, an HDMI input and the remote.
 #
