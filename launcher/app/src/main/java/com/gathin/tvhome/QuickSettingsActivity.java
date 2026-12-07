@@ -63,6 +63,14 @@ public final class QuickSettingsActivity extends Activity {
             panel.setLayoutParams(position);
         }
         findViewById(R.id.scrim).setOnClickListener(v -> finish());
+        // The title's gear at the title's size (a vector drawable comes in at its own 24dp).
+        TextView heading = findViewById(R.id.quick_title);
+        android.graphics.drawable.Drawable gear = heading.getCompoundDrawablesRelative()[0];
+        if (gear != null) {
+            int size = Math.round(14 * getResources().getDisplayMetrics().density);
+            gear.setBounds(0, 0, size, size);
+            heading.setCompoundDrawablesRelative(gear, null, null, null);
+        }
         rows = findViewById(R.id.rows);
         addRow(rows, R.drawable.ic_settings, R.string.tv_settings, 0, SystemSettings.intent(this, Settings.ACTION_SETTINGS));
         addRow(rows, R.drawable.ic_picture, R.string.quick_picture, 0, SystemSettings.displayIntent(this));
@@ -244,7 +252,7 @@ public final class QuickSettingsActivity extends Activity {
     private static final String ACTION_RECENT_MENU = "com.gathin.tvhome.action.RECENT_MENU";
 
     private void addRow(LinearLayout rows, int icon, int title, int status, Intent target) {
-        View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
+        View row = getLayoutInflater().inflate(R.layout.item_quick_row, rows, false);
         ((ImageView) row.findViewById(R.id.icon)).setImageResource(icon);
         ((TextView) row.findViewById(R.id.title)).setText(title);
         row.findViewById(R.id.dot).setVisibility(View.GONE);
@@ -252,6 +260,9 @@ public final class QuickSettingsActivity extends Activity {
         if (status != 0) hint.setText(status);
         else hint.setVisibility(View.GONE);
         row.setTag(getResources().getResourceEntryName(title));
+        // The focused row lifts a little, as a Recents card does.
+        row.setOnFocusChangeListener((v, on) ->
+                v.animate().scaleX(on ? 1.03f : 1f).scaleY(on ? 1.03f : 1f).setDuration(140).start());
         row.setOnLongClickListener(v -> {
             pickUp(v);
             return true;
