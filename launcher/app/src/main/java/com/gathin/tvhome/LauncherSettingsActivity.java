@@ -228,6 +228,11 @@ public final class LauncherSettingsActivity extends Activity {
         themeRow(R.id.wallpaperCaptionsChoice, R.string.wallpaper_captions_label, "wallpaper_captions", onOff, onOffLabels);
         themeRow(R.id.greetingChoice, R.string.greeting_label, "show_greeting", onOff, onOffLabels);
         themeRow(R.id.cinematicChoice, R.string.cinematic_label, "cinematic_home", onOff, onOffLabels);
+        themeRow(R.id.ambientGlowChoice, R.string.ambient_glow_label, "ambient_glow", onOff, onOffLabels);
+        Object[] art = {0, 25, 50, 75, 100};
+        String[] artLabels = new String[art.length];
+        for (int i = 0; i < art.length; i++) artLabels[i] = (int) art[i] == 0 ? off : art[i] + " %";
+        themeRow(R.id.cinematicArtChoice, R.string.cinematic_art_label, "cinematic_art", art, artLabels);
         themeRow(R.id.appGlowChoice, R.string.app_glow_label, "app_glow", onOff, onOffLabels);
         themeRow(R.id.glowStyleChoice, R.string.glow_style_label, "glow_style",
                 new Object[]{Config.GLOW_RADIAL, Config.GLOW_HORIZON},
@@ -269,6 +274,8 @@ public final class LauncherSettingsActivity extends Activity {
             case "wallpaper_captions": return config.wallpaperCaptions;
             case "show_greeting": return config.showGreeting;
             case "cinematic_home": return config.cinematicHome;
+            case "ambient_glow": return config.ambientGlow;
+            case "cinematic_art": return config.cinematicArt;
             case "app_glow": return config.appGlow;
             case "glow_style": return config.glowStyle;
             default: return null;

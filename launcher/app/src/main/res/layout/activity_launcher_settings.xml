@@ -148,6 +148,16 @@
             android:layout_marginTop="10dp" />
 
         <TextView
+            android:id="@+id/ambientGlowChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="10dp" />
+
+        <TextView
+            android:id="@+id/cinematicArtChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="10dp" />
+
+        <TextView
             android:id="@+id/appGlowChoice"
             style="@style/SettingsRow"
             android:layout_marginTop="10dp" />

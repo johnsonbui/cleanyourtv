@@ -74,6 +74,8 @@
     <string name="wallpaper_captions_label">Wallpaper names</string>
     <string name="greeting_label">Greeting</string>
     <string name="cinematic_label">Large app title</string>
+    <string name="ambient_glow_label">Colour tint behind the selected app</string>
+    <string name="cinematic_art_label">App artwork behind the title</string>
     <string name="app_glow_label">App colour glow</string>
     <string name="glow_style_label">Glow shape</string>
     <string name="glow_style_radial">Round</string>
