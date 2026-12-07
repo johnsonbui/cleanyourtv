@@ -45,6 +45,10 @@ public final class QuickSettingsActivity extends Activity {
         addRow(rows, R.drawable.ic_wifi, R.string.quick_network, 0, SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS));
         addRow(rows, R.drawable.ic_apps, R.string.quick_apps, R.string.quick_apps_hint,
                 SystemSettings.intent(this, Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
+        // Get more apps (local change): opens the Play Store directly. TV Settings' own "Add more apps" is
+        // pinned to the Google TV home (launcherx), which the debloat disables, so it only crashes Settings.
+        Intent store = getPackageManager().getLeanbackLaunchIntentForPackage("com.android.vending");
+        if (store != null) addRow(rows, R.drawable.ic_get_apps, R.string.get_more_apps, 0, store);
         // Through Home, so it rebuilds with the new choices when Launcher settings closes.
         addRow(rows, R.drawable.ic_home_settings, R.string.launcher_settings, 0,
                 new Intent(this, MainActivity.class).setAction(MainActivity.ACTION_LAUNCHER_SETTINGS));
