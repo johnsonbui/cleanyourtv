@@ -329,10 +329,10 @@ launcher from this fork's `main` to get them. All of it ran on this unit by 2026
 **Wallpapers**
 
 - **Live wallpapers**: video clips (`.mp4`) in the theme's `wallpapers/` collection play behind Home, and pause
-  under a panel or when Home is hidden. The owner runs seven 1080p HEVC aerial clips, about 1.6 GB, stored on the
-  TV. `tools/theme.sh` neither pushes nor deletes clips: they go over with `adb push` into
-  `/sdcard/Android/data/com.gathin.tvhome/files/wallpapers/`, and `tools/aerials.py` fetches them.
-  `themes/README.md` has the keys.
+  under a panel or when Home is hidden. Bring your own animated clips from any source. `tools/theme.sh` neither
+  pushes nor deletes clips, so copy them over once the TV is up and the launcher is installed, with `adb push`
+  into `/sdcard/Android/data/com.gathin.tvhome/files/wallpapers/`. The owner runs seven 1080p HEVC clips, about
+  1.6 GB.
 - **Launcher settings has rows for the wallpaper** (type, interval, order, dimming, names) and for the theme's
   greeting, large app title, colour tint, artwork and glow. They sit on top of `config.json` and are cleared by
   the next theme push.
