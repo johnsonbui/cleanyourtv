@@ -32,4 +32,16 @@ public class QuickSettingsOrderTest {
     public void goneRowsAndDuplicatesDrop() {
         assertEquals(l("b", "a"), QuickSettingsActivity.merge(l("x", "b", "b", "a"), l("a", "b")));
     }
+
+    @Test
+    public void newRowStaysAboveMore() {
+        // "b" was folded under More; "n" follows "b" by default but must not be folded away unseen.
+        assertEquals(l("a", "n", "quick_more", "b"),
+                QuickSettingsActivity.merge(l("a", "quick_more", "b"), l("a", "b", "n", "quick_more")));
+    }
+
+    @Test
+    public void moreAddedToAnOldOrderGoesLast() {
+        assertEquals(l("b", "a", "quick_more"), QuickSettingsActivity.merge(l("b", "a"), l("a", "b", "quick_more")));
+    }
 }

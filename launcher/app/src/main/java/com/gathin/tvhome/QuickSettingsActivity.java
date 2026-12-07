@@ -26,14 +26,21 @@ import java.util.Map;
  * Row order (local change): hold OK on a row to pick it up, Up/Down moves it, OK or Back puts it down. The
  * order is kept in {@link #PREFS} by each row's title resource name, so rows added later need no key of their
  * own: one the saved order does not know yet goes in after the row it follows by default.
+ *
+ * More (local change): a row of its own, last by default. Rows moved below it are folded away until More is
+ * pressed, so the owner can tuck rarely used rows out of sight. A new row never lands below More on its own.
  */
 public final class QuickSettingsActivity extends Activity {
     private static final String PREFS = "quick_settings";
     private static final String KEY_ORDER = "order";
+    /** The More row's key (its title's resource name). */
+    static final String MORE_KEY = "quick_more";
 
     private LinearLayout rows;
     /** The row being moved, or null. */
     private View moving;
+    private View more;
+    private boolean expanded;
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -84,7 +91,10 @@ public final class QuickSettingsActivity extends Activity {
     @Override
     protected void onPostCreate(Bundle state) {
         super.onPostCreate(state);
+        addRow(rows, R.drawable.ic_more, R.string.quick_more, 0, null);
+        more = rows.getChildAt(rows.getChildCount() - 1);
         arrange();
+        fold();
         if (rows.getChildCount() > 0) rows.getChildAt(0).requestFocus();
     }
 
@@ -112,14 +122,36 @@ public final class QuickSettingsActivity extends Activity {
         for (int i = 0; i < defaults.size(); i++) {
             String key = defaults.get(i);
             if (order.contains(key)) continue;
+            if (MORE_KEY.equals(key)) {   // an order saved before More existed: nothing folded
+                order.add(key);
+                continue;
+            }
             int at = 0;
             for (int j = i - 1; j >= 0; j--) {
                 int found = order.indexOf(defaults.get(j));
                 if (found >= 0) { at = found + 1; break; }
             }
+            int fold = order.indexOf(MORE_KEY);
+            if (!MORE_KEY.equals(key) && fold >= 0 && at > fold) at = fold;
             order.add(at, key);
         }
         return order;
+    }
+
+    /** Shows or hides the rows below More, and puts how many are folded on the More row. */
+    private void fold() {
+        int at = rows.indexOfChild(more);
+        int below = rows.getChildCount() - at - 1;
+        for (int i = at + 1; i < rows.getChildCount(); i++) {
+            rows.getChildAt(i).setVisibility(expanded ? View.VISIBLE : View.GONE);
+        }
+        TextView hint = more.findViewById(R.id.status);
+        if (below > 0 && !expanded) {
+            hint.setText(String.valueOf(below));
+            hint.setVisibility(View.VISIBLE);
+        } else {
+            hint.setVisibility(View.GONE);
+        }
     }
 
     private void save() {
@@ -133,6 +165,8 @@ public final class QuickSettingsActivity extends Activity {
 
     private void pickUp(View row) {
         moving = row;
+        expanded = true;
+        fold();
         row.setPressed(false);
         row.setActivated(true);
         TextView hint = row.findViewById(R.id.status);
@@ -150,6 +184,7 @@ public final class QuickSettingsActivity extends Activity {
         if (was != null) hint.setText(was);
         else hint.setVisibility(View.GONE);
         save();
+        fold();
         row.requestFocus();
     }
 
@@ -215,6 +250,11 @@ public final class QuickSettingsActivity extends Activity {
             return true;
         });
         row.setOnClickListener(v -> {
+            if (target == null) {   // More
+                expanded = !expanded;
+                fold();
+                return;
+            }
             try {
                 startActivity(target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (ActivityNotFoundException | SecurityException e) {
