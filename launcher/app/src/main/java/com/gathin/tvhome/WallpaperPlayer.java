@@ -161,14 +161,32 @@ final class WallpaperPlayer {
 
     void start() {
         active = true;
-        startPlayer();
+        if (player != null && playerPrepared) player.start();   // back from a panel over Home: carry on
+        else startPlayer();
         update();
     }
 
+    /**
+     * Home is paused. It may still be on screen under a panel (the gear's Settings panel, a dialog), so a clip
+     * holds its frame instead of going black; hidden() releases it once Home is actually gone.
+     */
     void stop() {
         active = false;
-        // Home is hidden: give the video decoder back at once (a 4K app may need it) and remember the place.
-        releasePlayer(true);
+        if (player == null) return;
+        if (!playerPrepared) {
+            releasePlayer(false);   // still opening: nothing on screen to keep
+            return;
+        }
+        try {
+            player.pause();
+        } catch (IllegalStateException e) {
+            releasePlayer(true);
+        }
+    }
+
+    /** Home is no longer visible: give the video decoder back at once (a 4K app may need it) and keep the place. */
+    void hidden() {
+        if (!active) releasePlayer(true);
     }
 
     /** Drops the wallpaper texture when Home is hidden and Android asks the process to free memory. */
@@ -424,7 +442,7 @@ final class WallpaperPlayer {
                 playerPrepared = true;
                 prepared.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING);
                 if (clipPosition > 0) prepared.seekTo(clipPosition);
-                prepared.start();
+                if (active) prepared.start();
             });
             mp.setOnCompletionListener(done -> {
                 if (done == player) clipEnded();
