@@ -244,6 +244,11 @@
     <string name="remote_target_settings">TV settings</string>
     <string name="remote_target_network">Network settings</string>
     <string name="remote_target_recents">Recent apps</string>
+    <!-- Recents menu (recent_items, local change) -->
+    <string name="remote_target_recent_menu">Recents menu (last apps and inputs)</string>
+    <string name="recent_menu_title">RECENT</string>
+    <string name="recent_menu_empty">Apps and inputs you use will show here.</string>
+    <string name="recent_menu_hint">OK opens  ·  Back or the same button closes</string>
     <string name="remote_target_input">Input: %1$s</string>
     <string name="remote_target_app">App: %1$s</string>
 </resources>

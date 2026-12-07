@@ -2,29 +2,57 @@ package com.gathin.tvhome;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.Drawable;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * recent_items (local change): the apps and TV inputs used last, newest first, for the Recent pills on Home.
- * An entry is "app:<package>" or "input:<TvInputInfo id>". InputKeyService notes every app that comes to the front
- * and every input the TV switches to (a PS5 waking the TV over CEC included); Home notes its own launches as well,
- * so the list still fills when the key helper is off. Nothing leaves the TV.
+ * recent_items (local change): the apps and TV inputs used last, newest first, for the Recents menu (RecentMenu).
+ * An entry is "app:<package>" or "input:<TvInputInfo id>", each with the time it was used. InputKeyService notes
+ * every app that comes to the front and every input the TV switches to (a PS5 waking the TV over CEC included);
+ * Home notes its own launches as well. Nothing leaves the TV.
  */
 final class Recents {
     private static final String PREFS = "recents";
     private static final String KEY = "items";
-    /** Kept beyond what Home shows, so an app that is uninstalled or hidden leaves a replacement behind it. */
+    /** Kept beyond what the menu shows, so an app that is uninstalled or hidden leaves a replacement behind it. */
     private static final int KEEP = 8;
 
     private Recents() {
+    }
+
+    /** One entry the menu can show: what to call it, what to draw, and what to open. */
+    static final class Item {
+        final String key;
+        final String label;
+        /** An app's TV banner, or null: the menu then draws the icon (apps) or the port name (inputs). */
+        final Drawable banner;
+        final Drawable icon;
+        /** For an input, its port ("HDMI 3"); null for an app. */
+        final String port;
+        /** What RemoteKeys.launch opens: a package, or "input:<id>". */
+        final String target;
+        final long when;
+
+        Item(String key, String label, Drawable banner, Drawable icon, String port, String target, long when) {
+            this.key = key;
+            this.label = label;
+            this.banner = banner;
+            this.icon = icon;
+            this.port = port;
+            this.target = target;
+            this.when = when;
+        }
     }
 
     static void recordApp(Context ctx, String pkg) {
@@ -36,22 +64,96 @@ final class Recents {
     }
 
     private static synchronized void record(Context ctx, String item) {
-        List<String> items = list(ctx);
-        if (!items.isEmpty() && items.get(0).equals(item)) return;
-        items.remove(item);
-        items.add(0, item);
+        List<String[]> items = raw(ctx);
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i)[0].equals(item)) {
+                items.remove(i);
+                break;
+            }
+        }
+        items.add(0, new String[] {item, Long.toString(now)});
         while (items.size() > KEEP) items.remove(items.size() - 1);
-        prefs(ctx).edit().putString(KEY, String.join("\n", items)).apply();
+        StringBuilder out = new StringBuilder();
+        for (String[] entry : items) {
+            if (out.length() > 0) out.append('\n');
+            out.append(entry[0]).append('\t').append(entry[1]);
+        }
+        prefs(ctx).edit().putString(KEY, out.toString()).apply();
     }
 
-    /** Newest first. */
-    static List<String> list(Context ctx) {
-        String raw = prefs(ctx).getString(KEY, "");
-        List<String> items = new ArrayList<>();
-        if (raw == null || raw.isEmpty()) return items;
-        Collections.addAll(items, raw.split("\n"));
-        items.remove("");
+    /** Newest first: {entry, time in ms}. */
+    private static List<String[]> raw(Context ctx) {
+        String saved = prefs(ctx).getString(KEY, "");
+        List<String[]> items = new ArrayList<>();
+        if (saved == null || saved.isEmpty()) return items;
+        for (String line : saved.split("\n")) {
+            if (line.isEmpty()) continue;
+            int tab = line.indexOf('\t');
+            items.add(tab < 0 ? new String[] {line, "0"} : new String[] {line.substring(0, tab), line.substring(tab + 1)});
+        }
         return items;
+    }
+
+    /**
+     * Up to max entries the menu can open, newest first. Apps no longer installed, Home itself and the excluded
+     * packages (hidden_apps, the Live TV app) are skipped, and so are inputs the TV no longer lists.
+     */
+    static List<Item> items(Context ctx, int max, Collection<String> excluded) {
+        List<Item> out = new ArrayList<>();
+        PackageManager pm = ctx.getPackageManager();
+        List<TvInputInfo> inputs = Collections.emptyList();
+        TvInputManager tim = (TvInputManager) ctx.getSystemService(Context.TV_INPUT_SERVICE);
+        if (tim != null) {
+            try {
+                inputs = tim.getTvInputList();
+            } catch (RuntimeException ignored) {
+            }
+        }
+        for (String[] entry : raw(ctx)) {
+            if (out.size() >= max) break;
+            String key = entry[0];
+            long when;
+            try {
+                when = Long.parseLong(entry[1]);
+            } catch (NumberFormatException e) {
+                when = 0;
+            }
+            if (key.startsWith("app:")) {
+                String pkg = key.substring(4);
+                if (pkg.equals(ctx.getPackageName()) || excluded.contains(pkg) || !launchable(ctx, pkg)) continue;
+                try {
+                    ApplicationInfo info = pm.getApplicationInfo(pkg, 0);
+                    out.add(new Item(key, String.valueOf(info.loadLabel(pm)), info.loadBanner(pm), info.loadIcon(pm),
+                            null, pkg, when));
+                } catch (PackageManager.NameNotFoundException ignored) {
+                }
+            } else if (key.startsWith("input:")) {
+                String id = key.substring(6);
+                TvInputInfo port = null, device = null;
+                for (TvInputInfo info : inputs) {
+                    if (info.getId().equals(id)) port = info;
+                    else if (id.equals(info.getParentId()) && info.isPassthroughInput() && device == null) device = info;
+                }
+                if (port == null) continue;
+                CharSequence l = port.loadLabel(ctx);
+                String portName = l == null ? id : l.toString();
+                if (port.getType() == TvInputInfo.TYPE_HDMI && !portName.toUpperCase(Locale.ROOT).contains("HDMI")) {
+                    portName = "HDMI " + portName;
+                }
+                CharSequence name = InputNames.tidy(port.loadCustomLabel(ctx));
+                if (device != null) {
+                    CharSequence own = InputNames.tidy(device.loadCustomLabel(ctx));
+                    if (own == null || own.length() == 0) own = device.loadLabel(ctx);
+                    if (own != null && own.length() > 0) name = own;
+                }
+                String label = name != null && name.length() > 0 ? name.toString() : portName;
+                // The CEC device when there is one: switching to it also wakes it (a PS5 in rest mode).
+                String target = "input:" + (device != null ? device.getId() : id);
+                out.add(new Item(key, label, null, null, portName, target, when));
+            }
+        }
+        return out;
     }
 
     /**

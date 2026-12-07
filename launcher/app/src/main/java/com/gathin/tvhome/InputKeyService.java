@@ -60,6 +60,17 @@ public class InputKeyService extends AccessibilityService {
     private ContentObserver sourceWatch;
     /** Apps that never count as recent: Home itself, the Live TV app (its input counts instead) and hidden_apps. */
     private final Set<String> notRecent = new HashSet<>();
+    /** recent_items: the Recents menu, drawn over the current app by a "recent_menu" button. */
+    private RecentMenu recentMenu;
+    /** The key event being handled, so the Recents menu knows which button opened it. */
+    private KeyEvent currentKey;
+
+    /** RemoteKeys' "recent_menu" action: opens the Recents menu, or closes it when open. */
+    void toggleRecentMenu() {
+        if (Config.recentItems <= 0) return;
+        if (recentMenu == null) recentMenu = new RecentMenu(this);
+        recentMenu.toggle(currentKey, Config.recentItems, notRecent);
+    }
     private final Runnable hideBadge = () -> {
         if (badge == null) return;
         try {
@@ -196,6 +207,9 @@ public class InputKeyService extends AccessibilityService {
     protected boolean onKeyEvent(KeyEvent event) {
         java.util.function.Predicate<KeyEvent> learning = learner;
         if (learning != null && learning.test(event)) return true;
+        // The Recents menu takes the remote while it is open; volume and power still go on.
+        if (recentMenu != null && recentMenu.showing() && recentMenu.onKey(event)) return true;
+        currentKey = event;
         // volume_badge: show the number on the key press itself; the volume broadcast lands later (CEC round-trip).
         int code = event.getKeyCode();
         if (volumeBadge != null && event.getAction() == KeyEvent.ACTION_DOWN
@@ -235,6 +249,7 @@ public class InputKeyService extends AccessibilityService {
         if (gamepads != null) gamepads.stop();
         if (volumeBadge != null) unregisterReceiver(volumeBadge);
         if (sourceWatch != null) getContentResolver().unregisterContentObserver(sourceWatch);
+        if (recentMenu != null) recentMenu.hide();
         hideBadge.run();
         if (consumeVolumeKeys) VolumeKeys.stop();
         super.onDestroy();

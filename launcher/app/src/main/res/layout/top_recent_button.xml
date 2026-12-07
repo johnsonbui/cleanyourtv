@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- One Recent pill (recent_items, local change): an app's logo and name, or an input's icon and name. -->
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/TopButton"
-    android:maxWidth="200dp"
-    android:singleLine="true"
-    android:ellipsize="end"
-    android:nextFocusDown="@+id/grid" />
