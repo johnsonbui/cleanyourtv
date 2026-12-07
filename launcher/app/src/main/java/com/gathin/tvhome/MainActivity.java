@@ -2635,7 +2635,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /**
      * Rebuilds the Recent pills left of Inputs from Recents: the apps and TV inputs used last, newest first. An
-     * app shows its logo and name; an input its name as the Inputs menu gives it ("PS5 · HDMI 3"), and opens the
+     * app shows its logo and name; an input its CEC device's or given name, else its port ("HDMI 3"), and opens the
      * CEC device on that port when there is one, which also wakes it.
      */
     private void refreshRecents() {
@@ -2703,7 +2703,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     if (own == null || own.length() == 0) own = device.loadLabel(this);
                     if (own != null && own.length() > 0) name = own;
                 }
-                if (name != null && name.length() > 0 && !name.toString().equals(label)) label = name + " \u00B7 " + label;
+                // The device or the name given in Settings > Inputs alone ("PlayStation 5"): with the port after it,
+                // two pills crowded the date out of the header.
+                if (name != null && name.length() > 0) label = name.toString();
                 button.setCompoundDrawablesRelativeWithIntrinsicBounds(hdmi ? R.drawable.ic_input : R.drawable.ic_av, 0, 0, 0);
                 button.setText(label);
                 String openId = device != null ? device.getId() : id;
@@ -2720,7 +2722,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             // Left of Inputs, newest first; the Hebrew bar runs the other way, so right of it there.
             int at = bar.indexOfChild(btnInputs);
-            bar.addView(button, rtl ? at + 1 : at + recentButtons.size());
+            bar.addView(button, rtl ? at + 1 + recentButtons.size() : at);
             recentButtons.add(button);
         }
         if (hadFocus && !recentButtons.isEmpty()) recentButtons.get(0).requestFocus();
