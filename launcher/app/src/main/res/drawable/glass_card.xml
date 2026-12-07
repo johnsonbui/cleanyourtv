@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick settings panel and Inputs dropdown (local change): the Recents menu's panel, a deep translucent
+     blue-grey with a hairline edge, so all three menus look alike. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#E6161A26" />
+    <stroke android:width="1px" android:color="#24FFFFFF" />
+    <corners android:radius="18dp" />
+</shape>

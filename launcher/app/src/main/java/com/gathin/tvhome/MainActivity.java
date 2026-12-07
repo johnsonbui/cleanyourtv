@@ -3464,11 +3464,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // keeps its usual place.
         boolean underGear = topMenu;
         View anchor = findViewById(underGear ? R.id.btnSettings : R.id.btnInputs);
-        View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
+        // Local change: the glass card of the quick settings panel, titled, with its chip rows.
+        View panel = getLayoutInflater().inflate(R.layout.popup_inputs_glass, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
+        TextView inputsTitle = panel.findViewById(R.id.inputs_title);
+        android.graphics.drawable.Drawable plug = getDrawable(R.drawable.ic_input);
+        if (plug != null) {
+            plug.setBounds(0, 0, (int) (14 * density), (int) (14 * density));
+            inputsTitle.setCompoundDrawablesRelative(plug, null, null, null);
+        }
 
-        // Compact: as wide as the Inputs pill (a touch wider so "HDMI 1" fits), hanging right below it.
-        int width = Math.max(anchor.getWidth(), (int) (150 * density));
+        // Compact: as wide as the Inputs pill, but room for the icon chips and a "Connected" status.
+        int width = Math.max(anchor.getWidth(), (int) (230 * density));
         final PopupWindow popup = glassPopup(panel, width);
 
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
@@ -3583,7 +3590,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         if (!folded.isEmpty()) {
-            View more = getLayoutInflater().inflate(R.layout.item_input, rows, false);
+            View more = inflateInputRow(rows);
             ((ImageView) more.findViewById(R.id.icon)).setImageResource(R.drawable.ic_input);
             ((TextView) more.findViewById(R.id.title)).setText(R.string.more_inputs);
             more.findViewById(R.id.status).setVisibility(View.GONE);
@@ -3699,8 +3706,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return line;
     }
 
+    /**
+     * A dropdown row: item_input, or in a glass list (rows tagged "glass", the Inputs dropdown) the quick settings
+     * row with its icon chip, which lifts a little while focused (local change).
+     */
+    private View inflateInputRow(LinearLayout rows) {
+        if (!"glass".equals(rows.getTag())) return getLayoutInflater().inflate(R.layout.item_input, rows, false);
+        View row = getLayoutInflater().inflate(R.layout.item_quick_row, rows, false);
+        row.setOnFocusChangeListener((v, on) ->
+                v.animate().scaleX(on ? 1.03f : 1f).scaleY(on ? 1.03f : 1f).setDuration(140).start());
+        return row;
+    }
+
     private View addInputRow(LinearLayout rows, PopupWindow popup, int iconRes, String title, int state, Runnable action) {
-        View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
+        View row = inflateInputRow(rows);
         ((ImageView) row.findViewById(R.id.icon)).setImageResource(iconRes);
         ((TextView) row.findViewById(R.id.title)).setText(title);
         TextView status = row.findViewById(R.id.status);

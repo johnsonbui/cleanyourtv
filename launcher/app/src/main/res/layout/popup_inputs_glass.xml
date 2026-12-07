@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Inputs dropdown (local change): the glass card and rows of the quick settings panel, with a small-caps
+     title. Its rows container is tagged "glass", which tells MainActivity to fill it with item_quick_row. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panel"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/glass_card"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="10dp"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <TextView
+        android:id="@+id/inputs_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingStart="8dp"
+        android:paddingBottom="9dp"
+        android:drawablePadding="7dp"
+        android:drawableTint="#CCFFFFFF"
+        android:gravity="center_vertical"
+        android:text="@string/inputs"
+        android:textAllCaps="true"
+        android:textColor="#BFFFFFFF"
+        android:textSize="11sp"
+        android:letterSpacing="0.3"
+        android:fontFamily="@string/font_medium" />
+
+    <LinearLayout
+        android:id="@+id/rows"
+        android:tag="glass"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:clipChildren="false" />
+</LinearLayout>
