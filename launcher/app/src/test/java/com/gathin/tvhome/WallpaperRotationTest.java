@@ -43,6 +43,17 @@ public class WallpaperRotationTest {
     }
 
     @Test
+    public void ofKindNarrowsToClipsOrPicturesButNeverToNothing() {
+        List<File> mixed = Arrays.asList(new File("a.jpg"), new File("b.mp4"), new File("c.webm"));
+        assertEquals(Arrays.asList("b.mp4", "c.webm"), names(WallpaperRotation.ofKind(mixed, WallpaperRotation.KIND_LIVE)));
+        assertEquals(Collections.singletonList("a.jpg"), names(WallpaperRotation.ofKind(mixed, WallpaperRotation.KIND_PHOTOS)));
+        assertEquals(3, WallpaperRotation.ofKind(mixed, WallpaperRotation.KIND_ALL).size());
+        assertEquals(3, WallpaperRotation.ofKind(mixed, "anything").size());
+        List<File> photos = Collections.singletonList(new File("a.jpg"));
+        assertEquals(photos, WallpaperRotation.ofKind(photos, WallpaperRotation.KIND_LIVE));
+    }
+
+    @Test
     public void imagesKeepsPicturesOnlySortedByName() throws IOException {
         File dir = Files.createTempDirectory("walls").toFile();
         touch(dir, "b.JPG", 10);

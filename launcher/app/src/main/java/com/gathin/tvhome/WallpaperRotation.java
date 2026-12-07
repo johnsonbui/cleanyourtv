@@ -51,6 +51,19 @@ final class WallpaperRotation {
         return name.endsWith(".mp4") || name.endsWith(".webm");
     }
 
+    /** wallpaper_kind: every wallpaper, the video clips only, or the pictures only. */
+    static final String KIND_ALL = "all";
+    static final String KIND_LIVE = "live";
+    static final String KIND_PHOTOS = "photos";
+
+    /** The collection narrowed to wallpaper_kind; the whole of it when that kind has nothing (or is unknown). */
+    static List<File> ofKind(List<File> collection, String kind) {
+        if (!KIND_LIVE.equals(kind) && !KIND_PHOTOS.equals(kind)) return new ArrayList<>(collection);
+        List<File> result = new ArrayList<>();
+        for (File file : collection) if (isVideo(file) == KIND_LIVE.equals(kind)) result.add(file);
+        return result.isEmpty() ? new ArrayList<>(collection) : result;
+    }
+
     /** The collection without its video clips, for what can only show a still (the clock screensaver). */
     static List<File> pictures(List<File> collection) {
         List<File> result = new ArrayList<>();
