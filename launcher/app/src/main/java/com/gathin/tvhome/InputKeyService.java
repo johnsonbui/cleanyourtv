@@ -14,6 +14,13 @@ import android.view.WindowManager;
 import android.widget.TextView;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.database.ContentObserver;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Collections;
 import java.util.Map;
 
@@ -49,6 +56,10 @@ public class InputKeyService extends AccessibilityService {
      *  as an accessibility overlay so it needs no permission; reacts to the system broadcast, polls nothing. */
     private BroadcastReceiver volumeBadge;
     private TextView badge;
+    /** recent_items (local change): watches the vendor's current_source, so every input switch lands in Recents. */
+    private ContentObserver sourceWatch;
+    /** Apps that never count as recent: Home itself, the Live TV app (its input counts instead) and hidden_apps. */
+    private final Set<String> notRecent = new HashSet<>();
     private final Runnable hideBadge = () -> {
         if (badge == null) return;
         try {
@@ -87,6 +98,47 @@ public class InputKeyService extends AccessibilityService {
             };
             // A protected system broadcast, so Android 14 needs no exported flag.
             registerReceiver(volumeBadge, new IntentFilter("android.media.VOLUME_CHANGED_ACTION"));
+        }
+        watchRecents(config);
+    }
+
+    /**
+     * recent_items: asks for window-state events (the XML asks for none, so the helper stays key-only otherwise)
+     * and watches Settings.Global current_source, which the TV sets on every input switch, CEC wake-ups included.
+     */
+    private void watchRecents(Config config) {
+        notRecent.clear();
+        notRecent.add(getPackageName());
+        notRecent.add("com.android.tv.settings");
+        notRecent.add("com.android.systemui");
+        if (config.liveTvPackage != null) notRecent.add(config.liveTvPackage);
+        notRecent.addAll(config.hiddenApps);
+        boolean on = Config.recentItems > 0;
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info != null) {
+            int types = on ? AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED : 0;
+            if (info.eventTypes != types) {
+                info.eventTypes = types;
+                setServiceInfo(info);
+            }
+        }
+        if (on && sourceWatch == null) {
+            sourceWatch = new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    int source = Settings.Global.getInt(getContentResolver(), "current_source", -1);
+                    String input = Recents.inputForSource(InputKeyService.this, source);
+                    if (input != null) Recents.recordInput(InputKeyService.this, input);
+                }
+            };
+            try {
+                getContentResolver().registerContentObserver(Settings.Global.getUriFor("current_source"), false, sourceWatch);
+            } catch (RuntimeException e) {
+                sourceWatch = null;
+            }
+        } else if (!on && sourceWatch != null) {
+            getContentResolver().unregisterContentObserver(sourceWatch);
+            sourceWatch = null;
         }
     }
 
@@ -182,6 +234,7 @@ public class InputKeyService extends AccessibilityService {
         RemoteKeys.release(this);
         if (gamepads != null) gamepads.stop();
         if (volumeBadge != null) unregisterReceiver(volumeBadge);
+        if (sourceWatch != null) getContentResolver().unregisterContentObserver(sourceWatch);
         hideBadge.run();
         if (consumeVolumeKeys) VolumeKeys.stop();
         super.onDestroy();
@@ -189,6 +242,13 @@ public class InputKeyService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        // recent_items only: no other setting asks for events.
+        if (event == null || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        CharSequence pkg = event.getPackageName();
+        if (pkg == null) return;
+        String p = pkg.toString();
+        if (notRecent.contains(p) || !Recents.launchable(this, p)) return;
+        Recents.recordApp(this, p);
     }
 
     @Override

@@ -870,6 +870,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         btnLibraryTop.setVisibility(cfg.libraryButton && cfg.appLibrary ? View.VISIBLE : View.GONE);
         addTopBarApps(cfg.topBarApps, cfg.launchActions);
+        recentCount = Config.recentItems;
+        recentHidden = new HashSet<>(cfg.hiddenApps);
         iconOnlyButtons = cfg.iconOnlyButtons;
         topMenu = cfg.topMenu;
         wifiIconOnly = iconOnlyButtons && cfg.wifiLabelWidth <= 0;
@@ -919,7 +921,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // Keep focus on the top bar at its ends and at the top: Android's focus finder would otherwise
         // jump to a tile far below when there is nothing in that direction.
         boolean rtlMenuBar = getResources().getBoolean(R.bool.rtl_menu_bar);
-        View.OnKeyListener pillKeys = (v, keyCode, event) -> {
+        pillKeys = (v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return true;
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -927,7 +929,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 focusTile(singleRow ? lastFocused : lastFocused % COLUMNS);
                 return true;
             }
-            int firstButton = btnInputs.getVisibility() == View.VISIBLE ? R.id.btnInputs : firstTopButton().getId();
+            int firstButton = !recentButtons.isEmpty() ? recentButtons.get(0).getId()
+                    : btnInputs.getVisibility() == View.VISIBLE ? R.id.btnInputs : firstTopButton().getId();
             int leftButton = rtlMenuBar ? R.id.btnSettings : firstButton;
             int rightButton = rtlMenuBar ? firstButton : R.id.btnSettings;
             if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) return v.getId() == leftButton;
@@ -950,6 +953,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
+        refreshRecents();
 
         // Hide the glass when focus leaves the tiles.
         // Taken off in onDestroy: recreate() keeps the window, and a listener left on it held every earlier Home.
@@ -1127,6 +1131,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         restartIdleClock();
         promptsPaused = false;
+        refreshRecents();
         if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory
         switch (tileRefresh.onResume(packagesChangedSinceRebuild())) {
             case REBUILD:
@@ -2618,6 +2623,109 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** top_bar_apps buttons, in bar order. */
     private final List<View> topAppButtons = new ArrayList<>();
 
+    // ---- Recent pills (recent_items, local change) -------------------------------------------------------------
+
+    /** Keeps focus on the top bar at its ends; set in onCreate, used again for the Recent pills on every resume. */
+    private View.OnKeyListener pillKeys;
+    /** recent_items: how many Recent pills to show; 0 shows none. */
+    private int recentCount;
+    private Set<String> recentHidden = Collections.emptySet();
+    /** The Recent pills now in the bar, newest first. */
+    private final List<View> recentButtons = new ArrayList<>();
+
+    /**
+     * Rebuilds the Recent pills left of Inputs from Recents: the apps and TV inputs used last, newest first. An
+     * app shows its logo and name; an input its name as the Inputs menu gives it ("PS5 · HDMI 3"), and opens the
+     * CEC device on that port when there is one, which also wakes it.
+     */
+    private void refreshRecents() {
+        ViewGroup bar = findViewById(R.id.topButtons);
+        boolean hadFocus = false;
+        for (View b : recentButtons) {
+            hadFocus |= b.hasFocus();
+            bar.removeView(b);
+        }
+        recentButtons.clear();
+        if (recentCount <= 0 || topMenu) return;
+        PackageManager pm = getPackageManager();
+        TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
+        List<TvInputInfo> inputs = Collections.emptyList();
+        if (tim != null) {
+            try {
+                inputs = tim.getTvInputList();
+            } catch (RuntimeException ignored) {
+            }
+        }
+        boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
+        int size = Math.round(22 * density);
+        for (String item : Recents.list(this)) {
+            if (recentButtons.size() >= recentCount) break;
+            TextView button = (TextView) getLayoutInflater().inflate(R.layout.top_recent_button, bar, false);
+            if (item.startsWith("app:")) {
+                String pkg = item.substring(4);
+                if (recentHidden.contains(pkg) || pkg.equals(getPackageName())) continue;
+                Intent launch = pm.getLeanbackLaunchIntentForPackage(pkg);
+                if (launch == null) launch = pm.getLaunchIntentForPackage(pkg);
+                if (launch == null) continue;
+                Drawable logo;
+                CharSequence label;
+                try {
+                    ApplicationInfo info = pm.getApplicationInfo(pkg, 0);
+                    logo = info.loadIcon(pm);
+                    label = info.loadLabel(pm);
+                } catch (PackageManager.NameNotFoundException e) {
+                    continue;
+                }
+                logo.setBounds(0, 0, size, size);
+                button.setCompoundDrawablesRelative(logo, null, null, null);
+                button.setCompoundDrawableTintList(null);
+                button.setText(label);
+                Intent target = launch;
+                button.setOnClickListener(v -> {
+                    open(new Intent(target));
+                    Recents.recordApp(this, pkg);
+                });
+            } else if (item.startsWith("input:")) {
+                String id = item.substring(6);
+                TvInputInfo port = null, device = null;
+                for (TvInputInfo info : inputs) {
+                    if (info.getId().equals(id)) port = info;
+                    else if (id.equals(info.getParentId()) && info.isPassthroughInput() && device == null) device = info;
+                }
+                if (port == null) continue;
+                CharSequence l = port.loadLabel(this);
+                String label = l == null ? id : l.toString();
+                boolean hdmi = port.getType() == TvInputInfo.TYPE_HDMI;
+                if (hdmi && !label.toUpperCase(Locale.ROOT).contains("HDMI")) label = "HDMI " + label;
+                CharSequence name = InputNames.tidy(port.loadCustomLabel(this));
+                if (device != null) {
+                    CharSequence own = InputNames.tidy(device.loadCustomLabel(this));
+                    if (own == null || own.length() == 0) own = device.loadLabel(this);
+                    if (own != null && own.length() > 0) name = own;
+                }
+                if (name != null && name.length() > 0 && !name.toString().equals(label)) label = name + " \u00B7 " + label;
+                button.setCompoundDrawablesRelativeWithIntrinsicBounds(hdmi ? R.drawable.ic_input : R.drawable.ic_av, 0, 0, 0);
+                button.setText(label);
+                String openId = device != null ? device.getId() : id;
+                button.setOnClickListener(v -> openInput(openId));
+            } else {
+                continue;
+            }
+            button.setId(View.generateViewId());
+            button.setOnKeyListener(pillKeys);
+            if (advancedEffects) {
+                button.setOnFocusChangeListener((view, focused) -> view.animate()
+                        .scaleX(focused ? 1.04f : 1f).scaleY(focused ? 1.04f : 1f)
+                        .setDuration(reducedMotion ? Motion.REDUCED_MS : 160).start());
+            }
+            // Left of Inputs, newest first; the Hebrew bar runs the other way, so right of it there.
+            int at = bar.indexOfChild(btnInputs);
+            bar.addView(button, rtl ? at + 1 : at + recentButtons.size());
+            recentButtons.add(button);
+        }
+        if (hadFocus && !recentButtons.isEmpty()) recentButtons.get(0).requestFocus();
+    }
+
     /**
      * Puts each top_bar_apps app in the top bar as a round pill with the app's own logo, left of the network pill.
      * The logo keeps its colours: the pill style's tint, which turns the other icons white, is cleared.
@@ -3393,6 +3501,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             } catch (RuntimeException ignored) {
             }
         }
+        // recent_items: by its port, as the key helper notes a switch it sees through current_source.
+        if (Config.recentItems > 0) Recents.recordInput(this, sourceId);
         Integer source = mappedSource(sourceId);
         if (source != null && source >= 0 && !inputAction.isEmpty()) {
             try {

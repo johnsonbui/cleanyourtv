@@ -167,6 +167,11 @@
          survive a theme push. A theme can set it ("remote_buttons_screen"). Off by default. -->
     <bool name="remote_buttons_screen">false</bool>
 
+    <!-- Local change: Recent pills left of Inputs on Home, the apps and TV inputs used last (newest first), so
+         HDMI 3's PS5 is one press away after YouTube. The key helper (InputKeyService) notes what comes to the
+         front, inputs switched over CEC included. A theme can set it ("recent_items"). 0 (off) by default. -->
+    <integer name="recent_items">0</integer>
+
     <!-- Vendor source numbers for the Inputs menu, "HW<n>=<number>" by the framework input id's last part
          (`tools/tv.py 'dumpsys tv_input'` lists them). A mapped input opens by sending input_action with the
          number as the int extra "input"; "HW<n>=-" leaves a port the board reports but the set does not have
