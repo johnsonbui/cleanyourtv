@@ -69,14 +69,25 @@ public class InputKeyService extends AccessibilityService {
     void showRecentMenu() {
         if (Config.recentItems <= 0) return;
         if (recentMenu == null) recentMenu = new RecentMenu(this);
-        if (!recentMenu.showing()) recentMenu.toggle(null, Config.recentItems, notRecent);
+        if (!recentMenu.showing()) recentMenu.toggle(null, Config.recentItems, notRecent, currentRecent());
+    }
+
+    /** The package whose window came to the front last (system UI aside), so the menu can leave it out. */
+    private String frontPackage;
+
+    /** What is on screen now as a Recents entry, or null for Home: the input when one is showing, else the app. */
+    String currentRecent() {
+        int source = Settings.Global.getInt(getContentResolver(), "current_source", -1);
+        String input = Recents.inputForSource(this, source);
+        if (input != null) return "input:" + input;
+        return frontPackage == null ? null : "app:" + frontPackage;
     }
 
     /** RemoteKeys' "recent_menu" action: opens the Recents menu, or closes it when open. */
     void toggleRecentMenu() {
         if (Config.recentItems <= 0) return;
         if (recentMenu == null) recentMenu = new RecentMenu(this);
-        recentMenu.toggle(currentKey, Config.recentItems, notRecent);
+        recentMenu.toggle(currentKey, Config.recentItems, notRecent, currentRecent());
     }
     private final Runnable hideBadge = () -> {
         if (badge == null) return;
@@ -269,6 +280,10 @@ public class InputKeyService extends AccessibilityService {
         CharSequence pkg = event.getPackageName();
         if (pkg == null) return;
         String p = pkg.toString();
+        // Home's own panels (Quick Settings) and this menu sit over the app: only Home itself replaces it.
+        CharSequence cls = event.getClassName();
+        boolean ownPanel = p.equals(getPackageName()) && (cls == null || !cls.toString().endsWith(".MainActivity"));
+        if (!p.equals("com.android.systemui") && !ownPanel) frontPackage = p;
         if (notRecent.contains(p) || !Recents.launchable(this, p)) return;
         Recents.recordApp(this, p);
     }

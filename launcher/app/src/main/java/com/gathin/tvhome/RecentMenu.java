@@ -58,17 +58,18 @@ final class RecentMenu {
     }
 
     /** Opens the menu, or closes it when it is open (the same button again). */
-    void toggle(KeyEvent opening, int count, Collection<String> excluded) {
+    /** current: what is on screen ("app:<pkg>" or "input:<id>"), left out of the cards; null for none. */
+    void toggle(KeyEvent opening, int count, Collection<String> excluded, String current) {
         if (showing()) {
             hide();
             return;
         }
-        show(opening, count, excluded);
+        show(opening, count, excluded, current);
     }
 
-    private void show(KeyEvent opening, int count, Collection<String> excluded) {
+    private void show(KeyEvent opening, int count, Collection<String> excluded, String current) {
         items.clear();
-        items.addAll(Recents.items(service, Math.max(1, count), excluded));
+        items.addAll(Recents.items(service, Math.max(1, count), excluded, current));
         density = service.getResources().getDisplayMetrics().density;
         Typeface medium = UiFont.get(service, R.string.font_medium);
         Typeface regular = UiFont.get(service, R.string.font_regular);

@@ -96,10 +96,10 @@ final class Recents {
     }
 
     /**
-     * Up to max entries the menu can open, newest first. Apps no longer installed, Home itself and the excluded
-     * packages (hidden_apps, the Live TV app) are skipped, and so are inputs the TV no longer lists.
+     * Up to max entries the menu can open, newest first. Apps no longer installed, Home itself, the excluded
+     * packages (hidden_apps, the Live TV app), the current app or input and inputs the TV no longer lists are skipped.
      */
-    static List<Item> items(Context ctx, int max, Collection<String> excluded) {
+    static List<Item> items(Context ctx, int max, Collection<String> excluded, String current) {
         List<Item> out = new ArrayList<>();
         PackageManager pm = ctx.getPackageManager();
         List<TvInputInfo> inputs = Collections.emptyList();
@@ -113,6 +113,8 @@ final class Recents {
         for (String[] entry : raw(ctx)) {
             if (out.size() >= max) break;
             String key = entry[0];
+            // What is on screen now is not a place to switch to: the two cards are the ones before it.
+            if (key.equals(current)) continue;
             long when;
             try {
                 when = Long.parseLong(entry[1]);
