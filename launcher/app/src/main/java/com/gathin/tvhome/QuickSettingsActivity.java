@@ -57,6 +57,9 @@ public final class QuickSettingsActivity extends Activity {
         if (Config.remoteButtonsScreen) {
             addRow(rows, R.drawable.ic_input, R.string.remote_buttons, 0, new Intent(this, RemoteButtonsActivity.class));
         }
+        // Hide apps (local change): through Home, which lists the apps over itself and rebuilds the tiles as they change.
+        addRow(rows, R.drawable.ic_apps, R.string.hide_apps, 0,
+                new Intent(this, MainActivity.class).setAction(MainActivity.ACTION_HIDE_APPS));
         rows.getChildAt(0).requestFocus();
     }
 

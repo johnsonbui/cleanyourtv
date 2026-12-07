@@ -78,6 +78,21 @@ final class LibraryApps {
         return true;
     }
 
+    /**
+     * Hide apps (gear panel): put a hidden app back on Home by dropping it from the removed list only. Unlike
+     * save(pkg, true) it adds no explicit shortcut, so theme defaults (hidden_apps, TV apps only) still apply.
+     */
+    static boolean unhide(Context context, String pkg) {
+        Set<String> removed;
+        try {
+            removed = readStrict(store(context, true));
+        } catch (IOException | RuntimeException e) {
+            Log.w("TvHome.Library", "Keeping unreadable shortcut choices unchanged", e);
+            return false;
+        }
+        return !removed.contains(pkg) || write(store(context, true), removed, pkg, false);
+    }
+
     private static boolean write(AtomicFile file, Set<String> saved, String pkg, boolean added) {
         FileOutputStream output = null;
         try {
