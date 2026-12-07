@@ -106,6 +106,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     static final String ACTION_LAUNCHER_SETTINGS = "com.gathin.tvhome.action.LAUNCHER_SETTINGS";
     /** Sent by the "library" action word of app_keys: open the App library over Home (needs app_library). */
     static final String ACTION_APP_LIBRARY = "com.gathin.tvhome.action.APP_LIBRARY";
+    /** Sent by QuickSettingsActivity's Hide apps row (local change): list the apps under the gear, OK hides or shows. */
+    static final String ACTION_HIDE_APPS = "com.gathin.tvhome.action.HIDE_APPS";
     /** The system input switcher, forwarded here by InputsRequestActivity while handle_view_inputs is on. */
     static final String ACTION_VIEW_INPUTS = "com.android.tv.action.VIEW_INPUTS";
     /** Tiles per row and dock slots (res/values/config.xml, columns). Set in onCreate. */
@@ -987,7 +989,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     .build(), vpnCallback);
         }
         // Not after recreate(): the launch intent survives it and would open the settings again.
-        if (savedInstanceState == null && !openLauncherSettingsIfAsked(getIntent()) && !openLibraryIfAsked(getIntent())) {
+        if (savedInstanceState == null && !openLauncherSettingsIfAsked(getIntent()) && !openLibraryIfAsked(getIntent())
+                && !openHideAppsIfAsked(getIntent())) {
             openInputsIfAsked(getIntent());
         }
     }
@@ -1074,6 +1077,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onNewIntent(intent);
         if (openLauncherSettingsIfAsked(intent)) return;
         if (openLibraryIfAsked(intent)) return;
+        if (openHideAppsIfAsked(intent)) return;
         if (openInputsIfAsked(intent)) return;
         if (intent == null || !intent.hasCategory(Intent.CATEGORY_HOME)) return;
         if (gameDay != null && !stopped) gameDay.read();
@@ -4139,5 +4143,114 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             default:
                 return getString(R.string.card_state_new);
         }
+    }
+
+    /**
+     * ACTION_HIDE_APPS (local change), from the gear panel's Hide apps row: open the list under the gear once Home is
+     * on screen, as openInputsIfAsked does. The intent is replaced so a later recreate() does not open it again.
+     */
+    private boolean openHideAppsIfAsked(Intent intent) {
+        if (intent == null || !ACTION_HIDE_APPS.equals(intent.getAction())) return false;
+        setIntent(new Intent(Intent.ACTION_MAIN));
+        View anchor = findViewById(R.id.btnSettings);
+        Runnable show = () -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (reordering) endReorder();
+            showHideApps(anchor);
+        };
+        if (anchor.isLaidOut()) {
+            anchor.post(show);   // after Android 9's brief resume and pause around a new intent, which closes popups
+            return true;
+        }
+        anchor.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override
+            public void onGlobalLayout() {
+                anchor.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                anchor.post(show);
+            }
+        });
+        return true;
+    }
+
+    /**
+     * Hide apps: every app Home could show as a tile (TV apps, library additions, and apps hidden here), each with
+     * Shown or Hidden. OK toggles it through LibraryApps, the same store as the tile menu's Remove from Home, and the
+     * tiles rebuild behind the list, which stays open. Apps in the theme's hidden_apps are left out: the theme owns those.
+     */
+    private void showHideApps(View anchor) {
+        if (openPopup != null) openPopup.dismiss();
+        PackageManager pm = getPackageManager();
+        Set<String> packages = new HashSet<>();
+        for (ResolveInfo ri : pm.queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)) {
+            if (ri.activityInfo != null && ri.activityInfo.exported) packages.add(ri.activityInfo.packageName);
+        }
+        packages.addAll(LibraryApps.load(this));
+        packages.addAll(LibraryApps.loadRemoved(this));
+        packages.remove(getPackageName());
+        packages.removeAll(hiddenApps);
+        final class Listed {
+            final String pkg, label;
+            final Drawable icon;
+            Listed(String pkg, String label, Drawable icon) { this.pkg = pkg; this.label = label; this.icon = icon; }
+        }
+        List<Listed> apps = new ArrayList<>();
+        for (String pkg : packages) {
+            try {
+                android.content.pm.ApplicationInfo info = pm.getApplicationInfo(pkg, 0);
+                apps.add(new Listed(pkg, Cards.cleanLabel(String.valueOf(pm.getApplicationLabel(info)), pkg),
+                        pm.getApplicationIcon(info)));
+            } catch (PackageManager.NameNotFoundException e) {
+                // Uninstalled since it was hidden: nothing to show or hide.
+            }
+        }
+        if (apps.isEmpty()) {
+            Toast.makeText(this, R.string.hide_apps_none, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        java.text.Collator collator = java.text.Collator.getInstance();
+        Collections.sort(apps, (a, b) -> collator.compare(a.label, b.label));
+
+        View panel = getLayoutInflater().inflate(R.layout.popup_cards, root, false);
+        if (getResources().getBoolean(R.bool.rtl_menu_bar)) panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        ((TextView) panel.findViewById(R.id.heading)).setText(R.string.hide_apps);
+        LinearLayout rows = panel.findViewById(R.id.rows);
+        final PopupWindow popup = glassPopup(panel, (int) (360 * density));
+        Set<String> removed = LibraryApps.loadRemoved(this);
+        for (Listed app : apps) {
+            View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
+            ImageView icon = row.findViewById(R.id.icon);
+            icon.setImageTintList(null);   // the app's own colours, not the pill tint
+            icon.setImageDrawable(app.icon);
+            ((TextView) row.findViewById(R.id.title)).setText(app.label);
+            row.findViewById(R.id.dot).setVisibility(View.GONE);
+            showHiddenState(row, removed.contains(app.pkg));
+            row.setOnClickListener(v -> {
+                // Read again: the tile menu may have changed it since the list opened.
+                boolean hidden = LibraryApps.loadRemoved(this).contains(app.pkg);
+                boolean saved = hidden ? LibraryApps.unhide(this, app.pkg) : LibraryApps.save(this, app.pkg, false);
+                if (!saved) {
+                    Toast.makeText(this, R.string.library_save_failed, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                showHiddenState(row, !hidden);
+                reloadApps(false);
+            });
+            rows.addView(row);
+        }
+        // Scroll inside the panel instead of running off the bottom of the screen.
+        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int[] at = new int[2];
+        anchor.getLocationInWindow(at);
+        int room = root.getHeight() - (at[1] + anchor.getHeight()) - (int) (34 * density);
+        popup.setHeight(Math.min(panel.getMeasuredHeight(), Math.max(room, (int) (120 * density))));
+        dropIn(popup, panel, anchor, getResources().getBoolean(R.bool.rtl_menu_bar) ? Gravity.START : Gravity.END);
+        rows.getChildAt(0).requestFocus();
+    }
+
+    private void showHiddenState(View row, boolean hidden) {
+        ((TextView) row.findViewById(R.id.status)).setText(hidden ? R.string.card_state_hidden : R.string.card_state_shown);
+        row.findViewById(R.id.title).setAlpha(hidden ? 0.5f : 1f);
+        row.findViewById(R.id.icon).setAlpha(hidden ? 0.4f : 1f);
     }
 }
