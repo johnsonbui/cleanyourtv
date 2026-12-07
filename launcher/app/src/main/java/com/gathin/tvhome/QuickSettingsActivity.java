@@ -11,13 +11,30 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * The panel the remote's Settings button opens when {@code settings_key_panel} is on (HomeKeyService):
  * a few glass rows under the Settings pill, over Home or whatever app is playing. Translucent and in a
  * task of its own, so the app behind keeps running and Back returns to it. Pressing Settings again
  * closes the panel.
+ *
+ * Row order (local change): hold OK on a row to pick it up, Up/Down moves it, OK or Back puts it down. The
+ * order is kept in {@link #PREFS} by each row's title resource name, so rows added later need no key of their
+ * own: one the saved order does not know yet goes in after the row it follows by default.
  */
 public final class QuickSettingsActivity extends Activity {
+    private static final String PREFS = "quick_settings";
+    private static final String KEY_ORDER = "order";
+
+    private LinearLayout rows;
+    /** The row being moved, or null. */
+    private View moving;
+
     @Override
     protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(LauncherLocale.wrap(base));   // locale
@@ -39,7 +56,7 @@ public final class QuickSettingsActivity extends Activity {
             panel.setLayoutParams(position);
         }
         findViewById(R.id.scrim).setOnClickListener(v -> finish());
-        LinearLayout rows = findViewById(R.id.rows);
+        rows = findViewById(R.id.rows);
         addRow(rows, R.drawable.ic_settings, R.string.tv_settings, 0, SystemSettings.intent(this, Settings.ACTION_SETTINGS));
         addRow(rows, R.drawable.ic_picture, R.string.quick_picture, 0, SystemSettings.displayIntent(this));
         addRow(rows, R.drawable.ic_wifi, R.string.quick_network, 0, SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS));
@@ -61,6 +78,111 @@ public final class QuickSettingsActivity extends Activity {
         addRow(rows, R.drawable.ic_apps, R.string.hide_apps, 0,
                 new Intent(this, MainActivity.class).setAction(MainActivity.ACTION_HIDE_APPS));
         rows.getChildAt(0).requestFocus();
+    }
+
+    /** After every row is in (from onCreate), put them in the owner's order. */
+    @Override
+    protected void onPostCreate(Bundle state) {
+        super.onPostCreate(state);
+        arrange();
+        if (rows.getChildCount() > 0) rows.getChildAt(0).requestFocus();
+    }
+
+    private void arrange() {
+        Map<String, View> byKey = new LinkedHashMap<>();
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            View row = rows.getChildAt(i);
+            byKey.put((String) row.getTag(), row);
+        }
+        List<String> defaults = new ArrayList<>(byKey.keySet());
+        String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_ORDER, "");
+        if (saved.isEmpty()) return;
+        List<String> order = merge(Arrays.asList(saved.split(",")), defaults);
+        rows.removeAllViews();
+        for (String key : order) rows.addView(byKey.get(key));
+    }
+
+    /**
+     * The saved keys that still have a row, with each row the saved order lacks placed after the nearest row
+     * before it in the default order (first when none is). Package-private for tests.
+     */
+    static List<String> merge(List<String> saved, List<String> defaults) {
+        List<String> order = new ArrayList<>();
+        for (String key : saved) if (defaults.contains(key) && !order.contains(key)) order.add(key);
+        for (int i = 0; i < defaults.size(); i++) {
+            String key = defaults.get(i);
+            if (order.contains(key)) continue;
+            int at = 0;
+            for (int j = i - 1; j >= 0; j--) {
+                int found = order.indexOf(defaults.get(j));
+                if (found >= 0) { at = found + 1; break; }
+            }
+            order.add(at, key);
+        }
+        return order;
+    }
+
+    private void save() {
+        StringBuilder keys = new StringBuilder();
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            if (i > 0) keys.append(',');
+            keys.append((String) rows.getChildAt(i).getTag());
+        }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_ORDER, keys.toString()).apply();
+    }
+
+    private void pickUp(View row) {
+        moving = row;
+        row.setPressed(false);
+        row.setActivated(true);
+        TextView hint = row.findViewById(R.id.status);
+        hint.setTag(hint.getVisibility() == View.VISIBLE ? hint.getText() : null);
+        hint.setText(R.string.quick_move_hint);
+        hint.setVisibility(View.VISIBLE);
+    }
+
+    private void putDown() {
+        View row = moving;
+        moving = null;
+        row.setActivated(false);
+        TextView hint = row.findViewById(R.id.status);
+        CharSequence was = (CharSequence) hint.getTag();
+        if (was != null) hint.setText(was);
+        else hint.setVisibility(View.GONE);
+        save();
+        row.requestFocus();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (moving == null) return super.dispatchKeyEvent(event);
+        int code = event.getKeyCode();
+        if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) {
+            // The OK that picked the row up comes back up here: swallow it so it does not open the row.
+            return true;
+        }
+        switch (code) {
+            case android.view.KeyEvent.KEYCODE_DPAD_UP:
+            case android.view.KeyEvent.KEYCODE_DPAD_DOWN: {
+                int from = rows.indexOfChild(moving);
+                int to = from + (code == android.view.KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+                if (to >= 0 && to < rows.getChildCount()) {
+                    View row = moving;
+                    rows.removeViewAt(from);
+                    rows.addView(row, to);
+                    row.requestFocus();
+                }
+                return true;
+            }
+            case android.view.KeyEvent.KEYCODE_DPAD_CENTER:
+            case android.view.KeyEvent.KEYCODE_ENTER:
+            case android.view.KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case android.view.KeyEvent.KEYCODE_BACK:
+                if (event.getRepeatCount() == 0) putDown();
+                return true;
+            default:
+                return true;
+        }
     }
 
     /** Settings pressed again while the panel is up. */
@@ -87,6 +209,11 @@ public final class QuickSettingsActivity extends Activity {
         TextView hint = row.findViewById(R.id.status);
         if (status != 0) hint.setText(status);
         else hint.setVisibility(View.GONE);
+        row.setTag(getResources().getResourceEntryName(title));
+        row.setOnLongClickListener(v -> {
+            pickUp(v);
+            return true;
+        });
         row.setOnClickListener(v -> {
             try {
                 startActivity(target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
