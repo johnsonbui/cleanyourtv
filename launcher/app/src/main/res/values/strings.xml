@@ -162,6 +162,8 @@
 
     <!-- Remote buttons (remote_buttons_screen, local change) -->
     <string name="remote_buttons">Remote buttons</string>
+    <string name="hide_apps">Hide apps</string>
+    <string name="hide_apps_none">No apps to list</string>
     <string name="remote_buttons_help">Pick a button and press OK to change what it does or move it. Changes work right away.</string>
     <string name="remote_not_learned">This button\'s key isn\'t known yet. Press OK, then press this button on the remote.</string>
     <string name="remote_not_learned_short">OK to learn</string>
