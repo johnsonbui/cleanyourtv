@@ -95,6 +95,7 @@
     <string name="quick_apps">Apps</string>
     <string name="quick_apps_hint">Re-enable</string>
     <string name="get_more_apps">Get more apps</string>
+    <string name="quick_more">More</string>
     <string name="quick_move_hint">↑↓ move · OK done</string>
     <string name="on">On</string>
     <string name="off">Off</string>
