@@ -64,6 +64,9 @@ What to expect afterwards:
 - Netflix, Input and the custom app button work with no helper. The other app buttons need step 8.
 - The gear only works on Home. Inside an app Android takes it before any helper sees it.
 - AirPlay and Cast take a while to come up after a restart.
+- Apps you left a minute ago start from cold: the firmware kills background apps
+  ([Also learned on this unit](#also-learned-on-this-unit)).
+- Settings > Apps > Add more apps drops back to Home with Google TV's home disabled. Use the Play Store's tile.
 - A theme push replaces the launcher settings changed on the TV (columns, dock opacity and the like), so keep
   yours in `config.json`.
 - Leave `com.vt.tv.smartsense*` and `com.vt.tv.aiot*` enabled (Recovery on a related board), and Bluetooth on (the
@@ -207,8 +210,8 @@ Not tested: CEC, a soundbar, USB storage.
 ## Fourth unit: Hisense 65U7SG (65U75SUA)
 
 A second 65U7SG (`ro.vt.product.model` 65U75SUA, `wutaishan`, Google TV 14, build `UKN6.251123.001.049`, US)
-followed the quick path above on 2026-12-05. It is a two-day report, not lived with for a week yet: the key
-helpers and the button mapping were still as left on 2026-12-06.
+followed the quick path above on 2026-12-05. It is a three-day report, not lived with for a week yet: the list,
+the key helpers and the button mapping were still as left on 2026-12-07.
 
 After a restart at the end of the session: all 24 packages of `debloat-keep-airplay.txt` plus `setupwraith` and
 launcherx were still disabled, Home was the launcher, Wi-Fi rejoined by itself and AirPlay came up again
@@ -220,8 +223,8 @@ What differed from the other three:
   went once launcherx's data was cleared. The launcher came second, with `setupwraith` and launcherx disabled.
 - **AirPlay kept working** with `setupwraith` disabled, after the Wi-Fi network was forgotten and joined again.
   That makes three units of four.
-- **The Live TV button logged keycode 297 here.** On the 65U88QG's remote it was 172, which another button sends
-  on this one.
+- **The Live TV button logged keycode 297 here.** 172 (scancode 362), which the 65U88QG's table has as Live TV, is
+  the Recent Apps button on this remote.
 - **The launcher was built in Docker** (`tools/docker-build.sh`): the computer had no JDK.
 
 ### Remote buttons: key helpers, not the log reader
@@ -243,8 +246,9 @@ ramping. Two things stopped it here:
   ```
 
   Neither ActivityManager nor lmkd logged a "Killing" line, so the logs don't name the sender. It reached an app
-  uid and uid 1000 at once, so it runs as root; `vendor.vt.ham@1.0-service` is the likely one, unconfirmed. The
-  deviceidle whitelist did not keep the add-on alive, and nothing short of root would.
+  uid and uid 1000 at once, so it runs as root or inside the system server. `vendor.vt.ham@1.0-service` was the
+  first suspect; Hisense's own app-killing rules in `services.jar` (under "Also learned", below) are the other,
+  and neither is confirmed. The deviceidle whitelist did not keep the add-on alive, and nothing short of root would.
 
 So every HDMI session ended with dead buttons until the owner allowed the log again.
 
@@ -275,8 +279,10 @@ accepted the known cost: held volume moves one step per press.
   ```
 
   297 is the Live TV button on this remote, sent to HDMI 3 (`HW4`; `tools/tv.py 'dumpsys tv_input'` lists the
-  others). 172 is `KEYCODE_GUIDE`. 1503 is the Prime Video button; 1562 and 1593 are app buttons too, all three given
-  to other apps. 284 is Apps. The codes were read from `interceptKeyTi ... action=0` lines.
+  others: `HW2` is HDMI 1, and the firmware's own `current_source` setting counts one higher, 3 for HDMI 1 and 5
+  for HDMI 3). 172 is the Recent Apps button, given to the Live TV app here. 1503 is the Prime Video button; 1562
+  and 1593 are app buttons too, all three given to other apps. 284 is Apps. The codes were read from
+  `interceptKeyTi ... action=0` lines.
 - **The gear (83, `KEYCODE_NOTIFICATION`) opens the quick settings panel on Home only.** Inside an app the system
   takes it for its own notification panel before the accessibility filter, with either helper.
 - **Don't run the log reader and the helpers together**: both would answer the same press. Going from one to the
@@ -286,25 +292,50 @@ accepted the known cost: held volume moves one step per press.
 Read your own keycodes with `logcat -s WindowManager:D` while pressing each button. Injected keys don't count.
 
 <!-- fork-only:start -->
-### In this fork: Remote buttons on the TV
+### In this fork: what the launcher adds
 
-This fork's launcher has a few things the original does not. None of them is needed for the quick path; build the
-launcher from this fork's `main` to get them.
+This fork's launcher has things the original does not. None of them is needed for the quick path; build the
+launcher from this fork's `main` to get them. All of it ran on this unit by 2026-12-07.
+
+**Remote buttons**
 
 - **A Remote buttons screen** (`"remote_buttons_screen": true` in `config.json`, off by default). A Remote buttons
   row in the quick settings panel opens a drawing of the U7SG remote. OK on a button picks what a press and a hold
   do: any app, an HDMI input, the quick panel or one of the `app_keys` action words. A button whose key is not
   known yet is learned from one real press, any button can be moved so the drawing matches another remote, and a
   button's details show its key code. The choices are saved in the launcher's own files on top of `app_keys`, so
-  a theme push no longer erases them. The D-pad, OK, Back, Home, volume, Power and Mic stay locked. The owner
-  used it on this unit on 2026-12-06.
+  a theme push no longer erases them. The D-pad, OK, Back, Home, volume, Power and Mic stay locked.
 - **More action words for `app_keys`**: `play_pause`, `play`, `pause`, `stop`, `next`, `previous`,
   `fast_forward` and `rewind` go to whatever is playing, and `volume_up` and `volume_down` move the volume one
-  step. They are installed on this unit; not every one has been pressed yet.
+  step. Not every one has been pressed on this unit yet.
+- **A Recents menu** (`recent_menu` as an action word, or a Recents row in the quick settings panel). It is drawn
+  over whatever is on screen and offers the last two apps or inputs, leaving out the current one, so a console on
+  HDMI 3 is one press away from YouTube. The owner put it on the remote's Recent Apps button: `"172:recent_menu"`.
+  Straight after the launcher is reinstalled it can show the current app once.
 - **A button cannot send another button's key** (MENU, Channel up). Android keeps key injection for system apps,
   and doing it through the TV's own ADB was turned down.
 - **A volume number** (`volume_badge`) was tried for the soundbar on ARC, where Google TV's bar shows none, and
   switched off again: it trailed the press too far to be useful. The switch stays in the build, off by default.
+
+**The quick settings panel (the gear)**
+
+- **Get more apps** opens the Play Store. It replaces the Apps row, which was removed (see "Add more apps" under
+  [Also learned on this unit](#also-learned-on-this-unit)).
+- **Hide apps** lists every app Home can show, each Shown or Hidden.
+- **The rows can be reordered on the TV**: hold OK on a row, move it with Up and Down, OK to drop it. Rows moved
+  below **More** are folded away under it.
+- The panel, the Inputs menu and the Recents menu share one dark glass card. This set has no window blur.
+
+**Wallpapers**
+
+- **Live wallpapers**: video clips (`.mp4`) in the theme's `wallpapers/` collection play behind Home, and pause
+  under a panel or when Home is hidden. Bring your own animated clips from any source. `tools/theme.sh` neither
+  pushes nor deletes clips, so copy them over once the TV is up and the launcher is installed, with `adb push`
+  into `/sdcard/Android/data/com.gathin.tvhome/files/wallpapers/`. The owner runs seven 1080p HEVC clips, about
+  1.6 GB.
+- **Launcher settings has rows for the wallpaper** (type, interval, order, dimming, names) and for the theme's
+  greeting, large app title, colour tint, artwork and glow. They sit on top of `config.json` and are cleared by
+  the next theme push.
 <!-- fork-only:end -->
 
 ### Also learned on this unit
@@ -316,5 +347,19 @@ launcher from this fork's `main` to get them.
   Bluetooth off the remote is gone.
 - **A remote that seemed frozen was its Bluetooth link dropping.** Reseating the batteries brought it back.
 - **With a soundbar on ARC** (absolute volume), Google TV's volume bar shows no number.
+- **Settings > Apps > Add more apps drops back to Home.** It sends a link pinned to Google TV's home
+  (`com.google.android.apps.tv.launcherx`), which is disabled, so nothing answers it and TV Settings closes. The
+  Play Store itself is untouched: open it from its tile on Home.
+- **Background apps are killed about a minute after you leave them**, so Netflix, YouTube and Spotify usually
+  start cold. `dumpsys activity exit-info <package>` shows `SIGNALED`, status 9, for all of them at the same second.
+  Hisense's code in `services.jar` (`com.android.server.am.Vt*`) reads its rules from `/vendor/etc/vt_perf.json`,
+  which is read-only: it kills cached apps on an app switch when memory is short, and caps cached processes at 16.
+  Which rule fires here is not confirmed, and the shell cannot change the file. To leave it more room the owner
+  disabled Google's text-to-speech (`com.google.android.tts`, about 145 MB); voice search still worked. Whether
+  that cut the kills is not known yet.
+- **Netflix plays its opening animation twice** on a cold start. One tile press is one start in the log, so it is
+  Netflix's own, not the launcher or the list.
+- **The TV hides activity starts in `logcat`** (`persist.log.tag` is `E`). `setprop log.tag.ActivityTaskManager I`
+  shows them until the next restart; set it back to empty afterwards.
 
-Not tested: a several-day run, antenna TV after batch 4, USB storage.
+Not tested: a week's run, antenna TV after batch 4, USB storage.

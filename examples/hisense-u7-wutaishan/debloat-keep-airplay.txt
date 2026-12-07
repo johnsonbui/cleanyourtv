@@ -4,7 +4,7 @@
 #
 # Status: applied 2026-12-05 on a second 65U7SG (65U75SUA) in the four batches below (README.md, "Fourth unit").
 # Restarted afterwards: all 24 packages stayed disabled, Home came up, Wi-Fi rejoined by itself and AirPlay
-# advertised again. A two-day report, not lived with for a week yet. Built from debloat.txt plus the extras the
+# advertised again. Still as applied on 2026-12-07. A three-day report, not lived with for a week yet. Built from debloat.txt plus the extras the
 # 65U7SG unit ran for four weeks (README.md, "Third unit"). Apply one batch at a time (comment out the later
 # batches), checking AirPlay, Cast, YouTube, Spotify, Apple Music, an HDMI input and the remote.
 #
@@ -69,6 +69,10 @@ tv.mopa.tias                                 # broadcast interactive app service
 # com.tubitv
 # tv.pluto.android
 # com.instagram.airwave
+
+# Memory: this set has Google's text-to-speech off, to leave the firmware's background-app killer more room
+# (README.md, "Also learned on this unit"). Voice search still worked. Uncomment it if nothing on your TV speaks.
+# com.google.android.tts
 
 # The launcher on top (README.md, "Quick path", steps 5 to 7). Uncomment only after the launcher is installed as
 # Home and the Wi-Fi network was forgotten and joined again: setupwraith owned the saved network on these sets, and
