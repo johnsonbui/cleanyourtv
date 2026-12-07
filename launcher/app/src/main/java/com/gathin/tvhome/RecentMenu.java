@@ -80,7 +80,8 @@ final class RecentMenu {
         LinearLayout panel = new LinearLayout(service);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(22), dp(20), dp(22), dp(16));
-        panel.setBackground(round(0xE6161A26, dp(18), 0x24FFFFFF));
+        // The glass card of the quick settings panel and the Inputs dropdown (local change).
+        panel.setBackground(service.getDrawable(R.drawable.glass_card));
         panel.setElevation(dp(20));
 
         TextView title = text(service.getString(R.string.recent_menu_title), 11, 0xBFFFFFFF, medium);
