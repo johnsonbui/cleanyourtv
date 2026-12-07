@@ -262,8 +262,8 @@ default, press Follow theme, or push a theme again.
 
 ### Live wallpapers (video clips)
 
-A collection can also hold video clips, `.mp4` or `.webm` up to 1 GB each, such as Apple TV's aerial
-footage. A clip plays muted and centre-cropped behind Home, only while Home is in front; the player is
+A collection can also hold video clips, `.mp4` or `.webm` up to 1 GB each: animated videos from any source
+you have the right to use. A clip plays muted and centre-cropped behind Home, only while Home is in front; the player is
 released the moment Home is hidden, so the TV's video decoder is free for the app you open, and coming
 back resumes the clip where it was. With `wallpaper_rotation_minutes` above 0 and more than one wallpaper,
 the next one comes when a clip ends (pictures still change on the interval); otherwise the clip loops.
@@ -274,17 +274,14 @@ skipped like an unreadable picture.
 The frames go to the display's video layer through a `SurfaceView` instead of being drawn by the app, so a
 playing clip costs a hardware decode, not a redraw of Home: keep to 1080p or 4K H.264/HEVC that the TV
 decodes in hardware. Clips are too large for `tools/theme.sh`, which neither pushes nor deletes them; copy
-them with `adb push` (below). `tools/aerials.py` lists Apple's aerials and downloads the ones you name, at
-1080p HEVC, ready to push:
+them with `adb push` once the TV has started and the launcher is installed:
 
 ```sh
-tools/aerials.py list
-tools/aerials.py get ~/aerials Hawaii Iceland Greenland "New York Night"
-adb push ~/aerials/aerial-*.mp4 /sdcard/Android/data/com.gathin.tvhome/files/wallpapers/
+adb push ~/clips/*.mp4 /sdcard/Android/data/com.gathin.tvhome/files/wallpapers/
 adb shell am force-stop com.gathin.tvhome
 ```
 
-Apple's clips are for your own TV: keep them out of this repository.
+Keep clips you only have for your own use out of this repository.
 
 **Your own walls with `weeb`.** Copy `themes/weeb` to a folder outside this checkout, so pictures you only have for your own use are never committed, put your pictures in its `wallpapers/` folder, then run `tools/theme.sh <that folder>`.
 
