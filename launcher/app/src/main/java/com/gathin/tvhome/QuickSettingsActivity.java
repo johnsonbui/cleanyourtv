@@ -81,6 +81,10 @@ public final class QuickSettingsActivity extends Activity {
         if (Config.remoteButtonsScreen) {
             addRow(rows, R.drawable.ic_input, R.string.remote_buttons, 0, new Intent(this, RemoteButtonsActivity.class));
         }
+        // Recents (recent_items, local change): the Recents menu, drawn by the key helper once this panel closes.
+        if (Config.recentItems > 0 && InputKeyService.running != null) {
+            addRow(rows, R.drawable.ic_history, R.string.recent_menu_row, 0, new Intent(ACTION_RECENT_MENU));
+        }
         // Hide apps (local change): through Home, which lists the apps over itself and rebuilds the tiles as they change.
         addRow(rows, R.drawable.ic_apps, R.string.hide_apps, 0,
                 new Intent(this, MainActivity.class).setAction(MainActivity.ACTION_HIDE_APPS));
@@ -236,6 +240,9 @@ public final class QuickSettingsActivity extends Activity {
         overridePendingTransition(0, 0);
     }
 
+    /** The Recents row's marker: no activity answers it, the row hands the menu to InputKeyService. */
+    private static final String ACTION_RECENT_MENU = "com.gathin.tvhome.action.RECENT_MENU";
+
     private void addRow(LinearLayout rows, int icon, int title, int status, Intent target) {
         View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
         ((ImageView) row.findViewById(R.id.icon)).setImageResource(icon);
@@ -253,6 +260,13 @@ public final class QuickSettingsActivity extends Activity {
             if (target == null) {   // More
                 expanded = !expanded;
                 fold();
+                return;
+            }
+            if (ACTION_RECENT_MENU.equals(target.getAction())) {
+                finish();
+                overridePendingTransition(0, 0);
+                InputKeyService helper = InputKeyService.running;
+                if (helper != null) v.getRootView().postDelayed(helper::showRecentMenu, 150);
                 return;
             }
             try {

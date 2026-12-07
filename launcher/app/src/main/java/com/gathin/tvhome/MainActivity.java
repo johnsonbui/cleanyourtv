@@ -3395,6 +3395,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             } catch (RuntimeException ignored) {
             }
         }
+        // recent_items (local change): noted by its port, as the key helper notes a switch it sees in current_source.
+        if (Config.recentItems > 0) Recents.recordInput(this, sourceId);
         Integer source = mappedSource(sourceId);
         if (source != null && source >= 0 && !inputAction.isEmpty()) {
             try {

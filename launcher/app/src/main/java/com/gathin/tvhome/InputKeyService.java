@@ -14,6 +14,13 @@ import android.view.WindowManager;
 import android.widget.TextView;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.database.ContentObserver;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Collections;
 import java.util.Map;
 
@@ -49,6 +56,39 @@ public class InputKeyService extends AccessibilityService {
      *  as an accessibility overlay so it needs no permission; reacts to the system broadcast, polls nothing. */
     private BroadcastReceiver volumeBadge;
     private TextView badge;
+    /** recent_items (local change): watches the vendor's current_source, so every input switch lands in Recents. */
+    private ContentObserver sourceWatch;
+    /** Apps that never count as recent: Home itself, the Live TV app (its input counts instead) and hidden_apps. */
+    private final Set<String> notRecent = new HashSet<>();
+    /** recent_items: the Recents menu, drawn over the current app by a "recent_menu" button. */
+    private RecentMenu recentMenu;
+    /** The key event being handled, so the Recents menu knows which button opened it. */
+    private KeyEvent currentKey;
+
+    /** Quick Settings' Recents row: opens the menu with no button to close it again (Back closes it). */
+    void showRecentMenu() {
+        if (Config.recentItems <= 0) return;
+        if (recentMenu == null) recentMenu = new RecentMenu(this);
+        if (!recentMenu.showing()) recentMenu.toggle(null, Config.recentItems, notRecent, currentRecent());
+    }
+
+    /** The package whose window came to the front last (system UI aside), so the menu can leave it out. */
+    private String frontPackage;
+
+    /** What is on screen now as a Recents entry, or null for Home: the input when one is showing, else the app. */
+    String currentRecent() {
+        int source = Settings.Global.getInt(getContentResolver(), "current_source", -1);
+        String input = Recents.inputForSource(this, source);
+        if (input != null) return "input:" + input;
+        return frontPackage == null ? null : "app:" + frontPackage;
+    }
+
+    /** RemoteKeys' "recent_menu" action: opens the Recents menu, or closes it when open. */
+    void toggleRecentMenu() {
+        if (Config.recentItems <= 0) return;
+        if (recentMenu == null) recentMenu = new RecentMenu(this);
+        recentMenu.toggle(currentKey, Config.recentItems, notRecent, currentRecent());
+    }
     private final Runnable hideBadge = () -> {
         if (badge == null) return;
         try {
@@ -87,6 +127,47 @@ public class InputKeyService extends AccessibilityService {
             };
             // A protected system broadcast, so Android 14 needs no exported flag.
             registerReceiver(volumeBadge, new IntentFilter("android.media.VOLUME_CHANGED_ACTION"));
+        }
+        watchRecents(config);
+    }
+
+    /**
+     * recent_items: asks for window-state events (the XML asks for none, so the helper stays key-only otherwise)
+     * and watches Settings.Global current_source, which the TV sets on every input switch, CEC wake-ups included.
+     */
+    private void watchRecents(Config config) {
+        notRecent.clear();
+        notRecent.add(getPackageName());
+        notRecent.add("com.android.tv.settings");
+        notRecent.add("com.android.systemui");
+        if (config.liveTvPackage != null) notRecent.add(config.liveTvPackage);
+        notRecent.addAll(config.hiddenApps);
+        boolean on = Config.recentItems > 0;
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info != null) {
+            int types = on ? AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED : 0;
+            if (info.eventTypes != types) {
+                info.eventTypes = types;
+                setServiceInfo(info);
+            }
+        }
+        if (on && sourceWatch == null) {
+            sourceWatch = new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    int source = Settings.Global.getInt(getContentResolver(), "current_source", -1);
+                    String input = Recents.inputForSource(InputKeyService.this, source);
+                    if (input != null) Recents.recordInput(InputKeyService.this, input);
+                }
+            };
+            try {
+                getContentResolver().registerContentObserver(Settings.Global.getUriFor("current_source"), false, sourceWatch);
+            } catch (RuntimeException e) {
+                sourceWatch = null;
+            }
+        } else if (!on && sourceWatch != null) {
+            getContentResolver().unregisterContentObserver(sourceWatch);
+            sourceWatch = null;
         }
     }
 
@@ -144,6 +225,9 @@ public class InputKeyService extends AccessibilityService {
     protected boolean onKeyEvent(KeyEvent event) {
         java.util.function.Predicate<KeyEvent> learning = learner;
         if (learning != null && learning.test(event)) return true;
+        // The Recents menu takes the remote while it is open; volume and power still go on.
+        if (recentMenu != null && recentMenu.showing() && recentMenu.onKey(event)) return true;
+        currentKey = event;
         // volume_badge: show the number on the key press itself; the volume broadcast lands later (CEC round-trip).
         int code = event.getKeyCode();
         if (volumeBadge != null && event.getAction() == KeyEvent.ACTION_DOWN
@@ -182,6 +266,8 @@ public class InputKeyService extends AccessibilityService {
         RemoteKeys.release(this);
         if (gamepads != null) gamepads.stop();
         if (volumeBadge != null) unregisterReceiver(volumeBadge);
+        if (sourceWatch != null) getContentResolver().unregisterContentObserver(sourceWatch);
+        if (recentMenu != null) recentMenu.hide();
         hideBadge.run();
         if (consumeVolumeKeys) VolumeKeys.stop();
         super.onDestroy();
@@ -189,6 +275,17 @@ public class InputKeyService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        // recent_items only: no other setting asks for events.
+        if (event == null || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        CharSequence pkg = event.getPackageName();
+        if (pkg == null) return;
+        String p = pkg.toString();
+        // Home's own panels (Quick Settings) and this menu sit over the app: only Home itself replaces it.
+        CharSequence cls = event.getClassName();
+        boolean ownPanel = p.equals(getPackageName()) && (cls == null || !cls.toString().endsWith(".MainActivity"));
+        if (!p.equals("com.android.systemui") && !ownPanel) frontPackage = p;
+        if (notRecent.contains(p) || !Recents.launchable(this, p)) return;
+        Recents.recordApp(this, p);
     }
 
     @Override

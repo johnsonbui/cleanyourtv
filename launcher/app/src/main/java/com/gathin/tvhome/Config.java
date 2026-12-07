@@ -447,6 +447,8 @@ final class Config {
     static String wallpaperKind = WallpaperRotation.KIND_ALL;
     /** remote_buttons_screen (local change): the Remote buttons row in the quick panel. Off by default. */
     static boolean remoteButtonsScreen;
+    /** recent_items (local change): how many Recent pills Home shows left of Inputs, 0 for none (Recents). */
+    static int recentItems;
 
     static Config load(Context ctx) {
         Resources res = ctx.getResources();
@@ -576,9 +578,11 @@ final class Config {
         // volume_badge (local change): kept out of the constructor; InputKeyService reads it after Config.load.
         volumeBadge = res.getBoolean(R.bool.volume_badge);
         remoteButtonsScreen = res.getBoolean(R.bool.remote_buttons_screen);
+        recentItems = res.getInteger(R.integer.recent_items);
         if (json != null) {
             volumeBadge = bool(json, "volume_badge", volumeBadge);
             remoteButtonsScreen = bool(json, "remote_buttons_screen", remoteButtonsScreen);
+            recentItems = integer(json, "recent_items", recentItems, 0, 4);
             applied = true;
             dock = stringList(json, "dock_apps", dock);
             fillDock = bool(json, "fill_dock", fillDock);

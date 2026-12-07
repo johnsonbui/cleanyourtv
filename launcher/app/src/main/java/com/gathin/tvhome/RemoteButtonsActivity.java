@@ -255,6 +255,7 @@ public final class RemoteButtonsActivity extends Activity {
         add(getString(R.string.remote_target_settings), "settings");
         add(getString(R.string.remote_target_network), "wifi");
         add(getString(R.string.remote_target_recents), "recents");
+        if (Config.recentItems > 0) add(getString(R.string.remote_target_recent_menu), "recent_menu");
         TvInputManager tim = getSystemService(TvInputManager.class);
         if (tim != null) {
             try {

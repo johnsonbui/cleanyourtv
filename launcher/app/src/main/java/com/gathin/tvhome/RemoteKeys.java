@@ -361,7 +361,7 @@ final class RemoteKeys {
         switch (target) {
             case "back": case "home": case "recents": case "mute": case "sleep":
             case "screensaver": case "settings": case "wifi": case "library": case "ignore":
-            case "volume_up": case "volume_down":
+            case "volume_up": case "volume_down": case "recent_menu":
                 return true;
             default:
                 return mediaKey(target) != 0;
@@ -439,6 +439,10 @@ final class RemoteKeys {
                 break;
             case "wifi":
                 start(ctx, SystemSettings.intent(ctx, Settings.ACTION_WIFI_SETTINGS));
+                break;
+            case "recent_menu":
+                // recent_items (local change): the key helper draws the menu over whatever is on screen.
+                if (InputKeyService.running != null) InputKeyService.running.toggleRecentMenu();
                 break;
             case "library":
                 // Home with the App library open on top; Home does nothing when app_library is off.
