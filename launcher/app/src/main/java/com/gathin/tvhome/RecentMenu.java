@@ -84,7 +84,11 @@ final class RecentMenu {
 
         TextView title = text(service.getString(R.string.recent_menu_title), 11, 0xBFFFFFFF, medium);
         title.setLetterSpacing(0.3f);
-        title.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_history, 0, 0, 0);
+        Drawable clock = service.getDrawable(R.drawable.ic_history);
+        if (clock != null) {
+            clock.setBounds(0, 0, dp(14), dp(14));
+            title.setCompoundDrawablesRelative(clock, null, null, null);
+        }
         title.setCompoundDrawablePadding(dp(7));
         title.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(0xCCFFFFFF));
         title.setPadding(dp(4), 0, 0, dp(14));

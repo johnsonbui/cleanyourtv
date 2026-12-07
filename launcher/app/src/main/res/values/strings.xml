@@ -247,6 +247,7 @@
     <!-- Recents menu (recent_items, local change) -->
     <string name="remote_target_recent_menu">Recents menu (last apps and inputs)</string>
     <string name="recent_menu_title">RECENT</string>
+    <string name="recent_menu_row">Recents</string>
     <string name="recent_menu_empty">Apps and inputs you use will show here.</string>
     <string name="recent_menu_hint">OK opens  ·  Back or the same button closes</string>
     <string name="remote_target_input">Input: %1$s</string>

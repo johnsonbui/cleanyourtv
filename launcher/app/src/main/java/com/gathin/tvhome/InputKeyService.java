@@ -65,6 +65,13 @@ public class InputKeyService extends AccessibilityService {
     /** The key event being handled, so the Recents menu knows which button opened it. */
     private KeyEvent currentKey;
 
+    /** Quick Settings' Recents row: opens the menu with no button to close it again (Back closes it). */
+    void showRecentMenu() {
+        if (Config.recentItems <= 0) return;
+        if (recentMenu == null) recentMenu = new RecentMenu(this);
+        if (!recentMenu.showing()) recentMenu.toggle(null, Config.recentItems, notRecent);
+    }
+
     /** RemoteKeys' "recent_menu" action: opens the Recents menu, or closes it when open. */
     void toggleRecentMenu() {
         if (Config.recentItems <= 0) return;
