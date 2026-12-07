@@ -122,6 +122,10 @@ public final class QuickSettingsActivity extends Activity {
         for (int i = 0; i < defaults.size(); i++) {
             String key = defaults.get(i);
             if (order.contains(key)) continue;
+            if (MORE_KEY.equals(key)) {   // an order saved before More existed: nothing folded
+                order.add(key);
+                continue;
+            }
             int at = 0;
             for (int j = i - 1; j >= 0; j--) {
                 int found = order.indexOf(defaults.get(j));
