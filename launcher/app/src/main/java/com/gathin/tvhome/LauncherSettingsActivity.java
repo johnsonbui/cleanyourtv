@@ -39,6 +39,25 @@ public final class LauncherSettingsActivity extends Activity {
     private TextView advancedChoice;
     private TextView followThemeChoice;
     private TextView openOnStartChoice;
+
+    /** A theme key the TV can change here (ThemeChoices): its row, the values offered and their labels. */
+    private static final class ThemeRow {
+        final TextView view;
+        final int label;
+        final String key;
+        final Object[] values;
+        final String[] labels;
+
+        ThemeRow(TextView view, int label, String key, Object[] values, String[] labels) {
+            this.view = view;
+            this.label = label;
+            this.key = key;
+            this.values = values;
+            this.labels = labels;
+        }
+    }
+
+    private final List<ThemeRow> themeRows = new ArrayList<>();
     private int columns;
     private int rowsBelowDock;
     private int dockOpacity;
@@ -125,6 +144,7 @@ public final class LauncherSettingsActivity extends Activity {
         }
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
         wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
+        addThemeRows();
         animationsChoice = findViewById(R.id.animationsChoice);
         animationsChoice.setOnClickListener(v -> {
             animations = !animations;
@@ -155,8 +175,8 @@ public final class LauncherSettingsActivity extends Activity {
         followThemeChoice = findViewById(R.id.followThemeChoice);
         followThemeChoice.setOnClickListener(v -> {
             if (!hasOnTvChoices()) return;
-            choices.edit().remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY).remove("animations")
-                    .remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
+            ThemeChoices.clear(choices, choices.edit()).remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY)
+                    .remove("animations").remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
                     .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY).commit();
             Config current = Config.load(this);
             columns = current.columns;
@@ -177,6 +197,98 @@ public final class LauncherSettingsActivity extends Activity {
         else columnChoices[Math.max(0, Math.min(columns - 4, 3))].requestFocus();
     }
 
+    /** Wallpaper and theme rows: each opens a list of values, with Theme default to drop the TV's choice. */
+    private void addThemeRows() {
+        String on = getString(R.string.on), off = getString(R.string.off);
+        Object[] onOff = {true, false};
+        String[] onOffLabels = {on, off};
+        // No "never": at 0 the theme's collection is not read at all (only wallpaper.jpg), which would drop the clips.
+        // One wallpaper held still is the Wallpaper row's pick.
+        int[] minutes = {5, 15, 30, 60, 180, 720};
+        Object[] rotation = new Object[minutes.length];
+        String[] rotationLabels = new String[minutes.length];
+        for (int i = 0; i < minutes.length; i++) {
+            rotation[i] = minutes[i];
+            rotationLabels[i] = minutes[i] < 60 ? getString(R.string.wallpaper_rotation_minutes, minutes[i])
+                    : getString(R.string.wallpaper_rotation_hours, minutes[i] / 60);
+        }
+        Object[] dims = {0, 15, 25, 40, 60};
+        String[] dimLabels = new String[dims.length];
+        for (int i = 0; i < dims.length; i++) dimLabels[i] = dims[i] + " %";
+        themeRow(R.id.wallpaperKindChoice, R.string.wallpaper_kind_label, "wallpaper_kind",
+                new Object[]{WallpaperRotation.KIND_ALL, WallpaperRotation.KIND_LIVE, WallpaperRotation.KIND_PHOTOS},
+                new String[]{getString(R.string.wallpaper_kind_all), getString(R.string.wallpaper_kind_live),
+                        getString(R.string.wallpaper_kind_photos)});
+        themeRow(R.id.wallpaperRotationChoice, R.string.wallpaper_rotation_label, "wallpaper_rotation_minutes",
+                rotation, rotationLabels);
+        themeRow(R.id.wallpaperOrderChoice, R.string.wallpaper_order_label, "wallpaper_order",
+                new Object[]{WallpaperRotation.ORDER_SHUFFLE, WallpaperRotation.ORDER_SEQUENTIAL},
+                new String[]{getString(R.string.wallpaper_order_shuffle), getString(R.string.wallpaper_order_sequential)});
+        themeRow(R.id.wallpaperDimChoice, R.string.wallpaper_dim_label, "wallpaper_dim", dims, dimLabels);
+        themeRow(R.id.wallpaperCaptionsChoice, R.string.wallpaper_captions_label, "wallpaper_captions", onOff, onOffLabels);
+        themeRow(R.id.greetingChoice, R.string.greeting_label, "show_greeting", onOff, onOffLabels);
+        themeRow(R.id.cinematicChoice, R.string.cinematic_label, "cinematic_home", onOff, onOffLabels);
+        themeRow(R.id.ambientGlowChoice, R.string.ambient_glow_label, "ambient_glow", onOff, onOffLabels);
+        Object[] art = {0, 25, 50, 75, 100};
+        String[] artLabels = new String[art.length];
+        for (int i = 0; i < art.length; i++) artLabels[i] = (int) art[i] == 0 ? off : art[i] + " %";
+        themeRow(R.id.cinematicArtChoice, R.string.cinematic_art_label, "cinematic_art", art, artLabels);
+        themeRow(R.id.appGlowChoice, R.string.app_glow_label, "app_glow", onOff, onOffLabels);
+        themeRow(R.id.glowStyleChoice, R.string.glow_style_label, "glow_style",
+                new Object[]{Config.GLOW_RADIAL, Config.GLOW_HORIZON},
+                new String[]{getString(R.string.glow_style_radial), getString(R.string.glow_style_horizon)});
+    }
+
+    private void themeRow(int id, int label, String key, Object[] values, String[] labels) {
+        ThemeRow row = new ThemeRow(findViewById(id), label, key, values, labels);
+        themeRows.add(row);
+        row.view.setOnClickListener(v -> showThemeRow(row));
+    }
+
+    private void showThemeRow(ThemeRow row) {
+        int checked = indexOfValue(row, currentValue(row, Config.load(this)));
+        new AlertDialog.Builder(this)
+                .setTitle(row.label)
+                .setSingleChoiceItems(row.labels, checked, (dialog, which) -> {
+                    dialog.dismiss();
+                    ThemeChoices.put(choices, row.key, row.values[which]);
+                    changed();
+                    refresh();
+                })
+                .setNeutralButton(R.string.wallpaper_theme_default, (dialog, which) -> {
+                    ThemeChoices.remove(choices, row.key);
+                    changed();
+                    refresh();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** The value Home uses now: the TV's choice, else the theme's, else the built-in one. */
+    private static Object currentValue(ThemeRow row, Config config) {
+        switch (row.key) {
+            case "wallpaper_kind": return Config.wallpaperKind;
+            case "wallpaper_rotation_minutes": return config.wallpaperRotationMinutes;
+            case "wallpaper_order": return config.wallpaperOrder;
+            case "wallpaper_dim": return config.wallpaperDim;
+            case "wallpaper_captions": return config.wallpaperCaptions;
+            case "show_greeting": return config.showGreeting;
+            case "cinematic_home": return config.cinematicHome;
+            case "ambient_glow": return config.ambientGlow;
+            case "cinematic_art": return config.cinematicArt;
+            case "app_glow": return config.appGlow;
+            case "glow_style": return config.glowStyle;
+            default: return null;
+        }
+    }
+
+    private static int indexOfValue(ThemeRow row, Object value) {
+        for (int i = 0; i < row.values.length; i++) {
+            if (String.valueOf(row.values[i]).equals(String.valueOf(value))) return i;
+        }
+        return -1;
+    }
+
     private void reverseRow(TextView[] views) {
         LinearLayout row = (LinearLayout) views[0].getParent();
         row.removeAllViews();
@@ -191,7 +303,11 @@ public final class LauncherSettingsActivity extends Activity {
         File single = dir == null ? null : new File(dir, Config.WALLPAPER_NAME);
         if (single != null && single.isFile()) images.add(0, single);
         String[] labels = new String[images.size() + 1];
-        for (int i = 0; i < images.size(); i++) labels[i] = images.get(i).getName();
+        java.util.Map<String, String> names = WallpaperCaptions.read(dir == null ? null : new File(dir, "wallpapers"));
+        for (int i = 0; i < images.size(); i++) {
+            String name = images.get(i).getName();
+            labels[i] = names.containsKey(name) ? names.get(name) : name;
+        }
         labels[images.size()] = getString(R.string.wallpaper_none);
         String current = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
         int checked = "none".equals(current) ? images.size()
@@ -317,6 +433,14 @@ public final class LauncherSettingsActivity extends Activity {
                         : wallpaperCurrent != null ? wallpaperCurrent
                         : getString(R.string.wallpaper_theme_default)));
         openOnStartChoice.setText(getString(R.string.open_on_start_state, openOnStartLabel()));
+        Config config = themeRows.isEmpty() ? null : Config.load(this);
+        for (ThemeRow row : themeRows) {
+            Object value = currentValue(row, config);
+            int index = indexOfValue(row, value);
+            String shown = index >= 0 ? row.labels[index] : String.valueOf(value);
+            if (!ThemeChoices.has(choices, row.key)) shown = getString(R.string.theme_value, shown);
+            row.view.setText(getString(R.string.row_value, getString(row.label), shown));
+        }
         followThemeChoice.setSelected(!hasOnTvChoices());
     }
 
@@ -324,7 +448,8 @@ public final class LauncherSettingsActivity extends Activity {
         return choices.contains("columns") || choices.contains(Config.ROWS_BELOW_DOCK_KEY)
                 || choices.contains("animations") || choices.contains("advanced_effects")
                 || choices.contains(Config.WALLPAPER_CHOICE_KEY) || choices.contains(Config.DOCK_OPACITY_KEY)
-                || choices.contains(Config.CLOCK_FORMAT_KEY) || choices.contains(OpenOnStart.KEY);
+                || choices.contains(Config.CLOCK_FORMAT_KEY) || choices.contains(OpenOnStart.KEY)
+                || ThemeChoices.any(choices);
     }
 
     private void open(Intent intent) {

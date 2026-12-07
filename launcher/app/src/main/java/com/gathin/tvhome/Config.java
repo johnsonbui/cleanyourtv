@@ -443,6 +443,8 @@ final class Config {
     }
 
     static boolean volumeBadge;
+    /** wallpaper_kind as last loaded, for Launcher settings to show (kept out of the constructor, like volumeBadge). */
+    static String wallpaperKind = WallpaperRotation.KIND_ALL;
     /** remote_buttons_screen (local change): the Remote buttons row in the quick panel. Off by default. */
     static boolean remoteButtonsScreen;
     /** recent_items (local change): how many Recent pills Home shows left of Inputs, 0 for none (Recents). */
@@ -566,6 +568,13 @@ final class Config {
         File file = dir != null ? new File(dir, FILE_NAME) : null;
         boolean mounted = Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState());
         JSONObject json = readOverlay(ctx, file, mounted);
+        // A theme push or reset invalidates choices made on the TV. On first use, remember the
+        // current theme without clearing choices from an older launcher version.
+        SharedPreferences choices = ctx.getSharedPreferences(SETTINGS_NAME, Context.MODE_PRIVATE);
+        // Unmounted storage looks like a theme reset; compare only once the file is readable.
+        if (mounted) syncThemeChoices(choices, dir, file);
+        // Theme keys changed in Launcher settings (ThemeChoices) count as the theme's own from here on.
+        json = ThemeChoices.apply(json, choices);
         // volume_badge (local change): kept out of the constructor; InputKeyService reads it after Config.load.
         volumeBadge = res.getBoolean(R.bool.volume_badge);
         remoteButtonsScreen = res.getBoolean(R.bool.remote_buttons_screen);
@@ -691,11 +700,6 @@ final class Config {
         appKeys = RemoteMap.applyTo(ctx, appKeys);
         // A top-bar app is moved there, not copied: it leaves the grid.
         for (String pkg : topBarApps) if (!hidden.contains(pkg)) hidden.add(pkg);
-        // A theme push or reset invalidates choices made on the TV. On first use, remember the
-        // current theme without clearing choices from an older launcher version.
-        SharedPreferences choices = ctx.getSharedPreferences(SETTINGS_NAME, Context.MODE_PRIVATE);
-        // Unmounted storage looks like a theme reset; compare only once the file is readable.
-        if (mounted) syncThemeChoices(choices, dir, file);
         int chosenColumns = choices.getInt("columns", columns);
         if (chosenColumns >= 4 && chosenColumns <= 7) columns = chosenColumns;
         int chosenRows = choices.getInt(ROWS_BELOW_DOCK_KEY, rowsBelow);
@@ -720,6 +724,12 @@ final class Config {
         if (rotationMinutes > 0 && dir != null && wallpaperEnabled) {
             wallpapers.addAll(WallpaperRotation.images(new File(dir, "wallpapers")));
         }
+        // wallpaper_kind: live clips only, photos only, or both (Launcher settings, Wallpaper type).
+        wallpaperKind = json == null ? WallpaperRotation.KIND_ALL
+                : string(json, "wallpaper_kind", WallpaperRotation.KIND_ALL);
+        List<File> ofKind = WallpaperRotation.ofKind(wallpapers, wallpaperKind);
+        wallpapers.clear();
+        wallpapers.addAll(ofKind);
         if (wallpapers.isEmpty() && wallpaper != null) wallpapers.add(wallpaper);
         // An on-TV wallpaper pick overrides the theme: a filename from the wallpapers/
         // collection, or "none". Unset means the theme decides (off by default).
@@ -794,12 +804,12 @@ final class Config {
             // Existing preferences survive an app upgrade, unless the first launch follows an
             // explicit theme push or reset by the updated tools.
             SharedPreferences.Editor editor = choices.edit();
-            if (!"absent".equals(token)) editor.remove("columns").remove("animations")
+            if (!"absent".equals(token)) ThemeChoices.clear(choices, editor).remove("columns").remove("animations")
                     .remove("advanced_effects").remove(ROWS_BELOW_DOCK_KEY).remove(WALLPAPER_CHOICE_KEY)
                     .remove(DOCK_OPACITY_KEY).remove(CLOCK_FORMAT_KEY);
             editor.putString(THEME_SIGNATURE_KEY, signature).commit();
         } else if (!seen.equals(signature)) {
-            choices.edit().remove("columns").remove("animations").remove("advanced_effects")
+            ThemeChoices.clear(choices, choices.edit()).remove("columns").remove("animations").remove("advanced_effects")
                     .remove(ROWS_BELOW_DOCK_KEY).remove(WALLPAPER_CHOICE_KEY).remove(DOCK_OPACITY_KEY)
                     .remove(CLOCK_FORMAT_KEY).putString(THEME_SIGNATURE_KEY, signature).commit();
         }

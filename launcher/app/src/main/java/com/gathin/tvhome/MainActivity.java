@@ -1363,6 +1363,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onStop() {
         super.onStop();
+        // Home is no longer on screen: a live wallpaper gives the video decoder back (onPause only froze it).
+        wallpaperPlayer.hidden();
         started = false;
         unregisterReceiver(timeReceiver);
         clockRefresh.stop();

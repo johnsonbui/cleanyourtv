@@ -18,6 +18,13 @@ final class WallpaperRotation {
         return ORDER_SEQUENTIAL.equals(order) || ORDER_SHUFFLE.equals(order);
     }
 
+    /** The largest clip a collection takes: a few minutes of 1080p or 4K HEVC. */
+    static final long MAX_VIDEO_BYTES = 1024L * 1024 * 1024;
+
+    /**
+     * The collection: pictures up to 10 MB and, since live wallpapers, video clips (.mp4, .webm) up to 1 GB, sorted
+     * by filename. Video clips are pushed with adb push, not by tools/theme.sh, so a theme push leaves them alone.
+     */
     static List<File> images(File directory) {
         List<File> result = new ArrayList<>();
         File[] entries = directory == null ? null : directory.listFiles();
@@ -25,13 +32,42 @@ final class WallpaperRotation {
         Arrays.sort(entries, Comparator.comparing(File::getName));
         for (File entry : entries) {
             String name = entry.getName().toLowerCase(Locale.ROOT);
-            if (entry.isFile() && entry.length() > 0 && entry.length() <= 10 * 1024 * 1024
+            if (!entry.isFile() || entry.length() <= 0 || name.startsWith(".")) continue;
+            boolean picture = entry.length() <= 10 * 1024 * 1024
                     && (name.endsWith(".jpg") || name.endsWith(".jpeg")
-                    || name.endsWith(".png") || name.endsWith(".webp"))) {
+                    || name.endsWith(".png") || name.endsWith(".webp"));
+            boolean clip = isVideo(entry) && entry.length() <= MAX_VIDEO_BYTES;
+            if (picture || clip) {
                 result.add(entry);
                 if (result.size() == 100) break;
             }
         }
+        return result;
+    }
+
+    /** A video clip (live wallpaper) rather than a picture, by its extension. */
+    static boolean isVideo(File file) {
+        String name = file.getName().toLowerCase(Locale.ROOT);
+        return name.endsWith(".mp4") || name.endsWith(".webm");
+    }
+
+    /** wallpaper_kind: every wallpaper, the video clips only, or the pictures only. */
+    static final String KIND_ALL = "all";
+    static final String KIND_LIVE = "live";
+    static final String KIND_PHOTOS = "photos";
+
+    /** The collection narrowed to wallpaper_kind; the whole of it when that kind has nothing (or is unknown). */
+    static List<File> ofKind(List<File> collection, String kind) {
+        if (!KIND_LIVE.equals(kind) && !KIND_PHOTOS.equals(kind)) return new ArrayList<>(collection);
+        List<File> result = new ArrayList<>();
+        for (File file : collection) if (isVideo(file) == KIND_LIVE.equals(kind)) result.add(file);
+        return result.isEmpty() ? new ArrayList<>(collection) : result;
+    }
+
+    /** The collection without its video clips, for what can only show a still (the clock screensaver). */
+    static List<File> pictures(List<File> collection) {
+        List<File> result = new ArrayList<>();
+        for (File file : collection) if (!isVideo(file)) result.add(file);
         return result;
     }
 

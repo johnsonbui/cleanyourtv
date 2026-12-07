@@ -5,11 +5,14 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.media.MediaPlayer;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -29,8 +32,13 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Displays and rotates a theme's local wallpaper images while Home is visible. */
+/**
+ * Displays and rotates a theme's local wallpaper images while Home is visible. A collection can also hold video
+ * clips (live wallpapers, such as aerial footage): a clip plays muted on a SurfaceView behind Home, only while Home
+ * is in front, and the player is released whenever Home is hidden so the TV's video decoder is free for other apps.
+ */
 final class WallpaperPlayer {
+    private final Context context;
     private final FrameLayout root;
     private final ImageView image;
     private final int backgroundColor;
@@ -63,8 +71,18 @@ final class WallpaperPlayer {
     private final String latitude, longitude;
     private LocalDate sunDay;
     private int[] sun;
+    /** A live wallpaper: the clip on screen (null while a picture shows), its surface, and wallpaper_dim over it. */
+    private File clip;
+    private SurfaceView video;
+    private View videoShade;
+    private boolean surfaceReady;
+    private MediaPlayer player;
+    private boolean playerPrepared;
+    /** Where the clip was when Home was hidden, so coming back carries on instead of starting the clip over. */
+    private int clipPosition;
 
     WallpaperPlayer(Context context, FrameLayout root, Config config) {
+        this.context = context;
         this.root = root;
         backgroundColor = config.backgroundColor;
         files = new ArrayList<>(config.wallpapers);
@@ -111,6 +129,17 @@ final class WallpaperPlayer {
         File first = WallpaperRotation.find(playable, previous);
         if (first == null) first = WallpaperRotation.pick(playable, previous, order, random);
         while (first != null) {
+            if (WallpaperRotation.isVideo(first)) {
+                // Nothing to decode: the clip starts playing in start(), once Home is in front.
+                showClip(first);
+                displayed = first.getName();
+                showCaption(false);
+                if (!displayed.equals(previous)) {
+                    preferences.edit().putString("image", displayed)
+                            .putLong("changed", System.currentTimeMillis()).apply();
+                }
+                return;
+            }
             Bitmap bitmap = decode(first);
             if (bitmap != null) {
                 show(bitmap);
@@ -132,11 +161,32 @@ final class WallpaperPlayer {
 
     void start() {
         active = true;
+        if (player != null && playerPrepared) player.start();   // back from a panel over Home: carry on
+        else startPlayer();
         update();
     }
 
+    /**
+     * Home is paused. It may still be on screen under a panel (the gear's Settings panel, a dialog), so a clip
+     * holds its frame instead of going black; hidden() releases it once Home is actually gone.
+     */
     void stop() {
         active = false;
+        if (player == null) return;
+        if (!playerPrepared) {
+            releasePlayer(false);   // still opening: nothing on screen to keep
+            return;
+        }
+        try {
+            player.pause();
+        } catch (IllegalStateException e) {
+            releasePlayer(true);
+        }
+    }
+
+    /** Home is no longer visible: give the video decoder back at once (a 4K app may need it) and keep the place. */
+    void hidden() {
+        if (!active) releasePlayer(true);
     }
 
     /** Drops the wallpaper texture when Home is hidden and Android asks the process to free memory. */
@@ -164,21 +214,35 @@ final class WallpaperPlayer {
     void close() {
         active = false;
         closed = true;
+        releasePlayer(false);
         decoder.shutdownNow();
     }
 
     void update() {
+        update(false);
+    }
+
+    /** force: change now (a clip ended) instead of when the rotation interval is up. */
+    private void update(boolean force) {
         if (!active || closed || loading || files.isEmpty()) return;
         String previous = preferences.getString("image", "");
         // A picture outside the time of day's group (the group changed) is replaced at once, not after the interval.
         List<File> playable = playable();
         File selected = WallpaperRotation.find(playable, previous);
         long changed = preferences.getLong("changed", 0);
-        if (selected == null || WallpaperRotation.due(changed, System.currentTimeMillis(), interval)) {
+        if (selected == null || force || WallpaperRotation.due(changed, System.currentTimeMillis(), interval)) {
             selected = WallpaperRotation.pick(playable, previous, order, random);
         }
         if (selected == null || selected.getName().equals(displayed)) return;
         File next = selected;
+        if (WallpaperRotation.isVideo(next)) {
+            showClip(next);
+            displayed = next.getName();
+            showCaption(true);
+            preferences.edit().putString("image", displayed)
+                    .putLong("changed", System.currentTimeMillis()).apply();
+            return;
+        }
         loading = true;
         decoder.execute(() -> {
             Bitmap bitmap = decode(next);
@@ -285,12 +349,147 @@ final class WallpaperPlayer {
 
     /** Puts a picture on screen and releases the previous one after a frame has drawn the new one. */
     private void show(Bitmap bitmap) {
+        hideClip();
         Bitmap old = current;
         current = bitmap;
         // The wallpaper covers the whole root; avoid drawing the fallback colour under it.
         root.setBackground(null);
         image.setImageBitmap(bitmap);
         if (old != null && old != bitmap) image.postDelayed(old::recycle, 500);
+    }
+
+    /**
+     * Puts a clip on screen in place of the picture. The SurfaceView sits under every other view of Home and
+     * punches through the window, so the clip's frames go straight to the display's video layer instead of being
+     * drawn by the app on every frame. It is made the first time a collection holds a clip.
+     */
+    private void showClip(File file) {
+        releasePlayer(false);
+        clip = file;
+        clipPosition = 0;
+        if (video == null) {
+            video = new SurfaceView(context);
+            video.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            video.getHolder().addCallback(new SurfaceHolder.Callback() {
+                @Override
+                public void surfaceCreated(SurfaceHolder holder) {
+                    surfaceReady = true;
+                    startPlayer();
+                }
+
+                @Override
+                public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                }
+
+                @Override
+                public void surfaceDestroyed(SurfaceHolder holder) {
+                    surfaceReady = false;
+                    releasePlayer(true);
+                }
+            });
+            root.addView(video, 0, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (dimColor != 0) {
+                // wallpaper_dim: a picture has it painted in; a clip gets a shade just above it, under the tiles.
+                videoShade = new View(context);
+                videoShade.setBackgroundColor(dimColor);
+                videoShade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                root.addView(videoShade, root.indexOfChild(image) + 1, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+        }
+        // The picture under it goes: the clip covers the screen, and its bitmap is GPU memory for nothing.
+        image.setImageDrawable(null);
+        image.setVisibility(View.GONE);
+        if (current != null) {
+            Bitmap old = current;
+            current = null;
+            image.postDelayed(old::recycle, 500);
+        }
+        // Black, not the theme colour, shows for the moment before the first frame.
+        root.setBackgroundColor(0xFF000000);
+        video.setVisibility(View.VISIBLE);
+        if (videoShade != null) videoShade.setVisibility(View.VISIBLE);
+        startPlayer();
+    }
+
+    /** A picture replaces the clip: the player goes and the surface with it. */
+    private void hideClip() {
+        if (clip == null) return;
+        clip = null;
+        clipPosition = 0;
+        releasePlayer(false);
+        if (video != null) video.setVisibility(View.GONE);
+        if (videoShade != null) videoShade.setVisibility(View.GONE);
+        image.setVisibility(View.VISIBLE);
+    }
+
+    /** Plays the clip, muted, once Home is in front and its surface exists; does nothing before then. */
+    private void startPlayer() {
+        if (player != null || clip == null || !surfaceReady || !active || closed) return;
+        File file = clip;
+        MediaPlayer mp = new MediaPlayer();
+        player = mp;
+        playerPrepared = false;
+        try {
+            mp.setDataSource(file.getPath());
+            mp.setSurface(video.getHolder().getSurface());
+            mp.setVolume(0f, 0f);
+            // One clip, or no rotation: loop it. Otherwise the next one comes when this one ends.
+            mp.setLooping(interval <= 0 || playable().size() < 2);
+            mp.setOnPreparedListener(prepared -> {
+                if (prepared != player) return;
+                playerPrepared = true;
+                prepared.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING);
+                if (clipPosition > 0) prepared.seekTo(clipPosition);
+                if (active) prepared.start();
+            });
+            mp.setOnCompletionListener(done -> {
+                if (done == player) clipEnded();
+            });
+            mp.setOnErrorListener((failed, what, extra) -> {
+                if (failed == player) clipFailed(file, "error " + what + "/" + extra);
+                return true;
+            });
+            mp.prepareAsync();
+        } catch (Exception failure) {
+            clipFailed(file, String.valueOf(failure));
+        }
+    }
+
+    private void releasePlayer(boolean keepPosition) {
+        MediaPlayer mp = player;
+        if (mp == null) return;
+        player = null;
+        if (keepPosition && playerPrepared) {
+            try {
+                clipPosition = mp.getCurrentPosition();
+            } catch (IllegalStateException ignored) {
+                // keeps the last place
+            }
+        }
+        playerPrepared = false;
+        mp.release();
+    }
+
+    /** The clip played to its end with other wallpapers to go to: the next one now, else the clip again. */
+    private void clipEnded() {
+        releasePlayer(false);
+        clipPosition = 0;
+        File ended = clip;
+        update(true);
+        if (clip == ended) startPlayer();   // nothing else to change to (a mood group of one, or a decode under way)
+    }
+
+    /** A clip this TV cannot play (codec, profile, damaged file): drop it and move on, as for an unreadable picture. */
+    private void clipFailed(File file, String why) {
+        Log.w("TvHome.Wallpaper", "Skipping clip " + file.getName() + ": " + why);
+        releasePlayer(false);
+        files.remove(file);
+        hideClip();
+        displayed = "";
+        root.setBackgroundColor(backgroundColor);
+        if (active) update(true);
     }
 
     private Bitmap decode(File file) {

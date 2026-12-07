@@ -28,6 +28,32 @@ public class WallpaperRotationTest {
     }
 
     @Test
+    public void imagesTakesVideoClipsAlongsidePictures() throws IOException {
+        File dir = Files.createTempDirectory("walls").toFile();
+        touch(dir, "b-aerial.MP4", 20 * 1024 * 1024);   // over a picture's 10 MB, fine for a clip
+        touch(dir, "a.jpg", 10);
+        touch(dir, "c-loop.webm", 10);
+        touch(dir, "d.mov", 10);
+        touch(dir, ".partial.mp4", 10);   // a hidden file
+        List<File> collection = WallpaperRotation.images(dir);
+        assertEquals(Arrays.asList("a.jpg", "b-aerial.MP4", "c-loop.webm"), names(collection));
+        assertTrue(WallpaperRotation.isVideo(collection.get(1)));
+        assertFalse(WallpaperRotation.isVideo(collection.get(0)));
+        assertEquals(Collections.singletonList("a.jpg"), names(WallpaperRotation.pictures(collection)));
+    }
+
+    @Test
+    public void ofKindNarrowsToClipsOrPicturesButNeverToNothing() {
+        List<File> mixed = Arrays.asList(new File("a.jpg"), new File("b.mp4"), new File("c.webm"));
+        assertEquals(Arrays.asList("b.mp4", "c.webm"), names(WallpaperRotation.ofKind(mixed, WallpaperRotation.KIND_LIVE)));
+        assertEquals(Collections.singletonList("a.jpg"), names(WallpaperRotation.ofKind(mixed, WallpaperRotation.KIND_PHOTOS)));
+        assertEquals(3, WallpaperRotation.ofKind(mixed, WallpaperRotation.KIND_ALL).size());
+        assertEquals(3, WallpaperRotation.ofKind(mixed, "anything").size());
+        List<File> photos = Collections.singletonList(new File("a.jpg"));
+        assertEquals(photos, WallpaperRotation.ofKind(photos, WallpaperRotation.KIND_LIVE));
+    }
+
+    @Test
     public void imagesKeepsPicturesOnlySortedByName() throws IOException {
         File dir = Files.createTempDirectory("walls").toFile();
         touch(dir, "b.JPG", 10);

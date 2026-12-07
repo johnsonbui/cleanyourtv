@@ -129,12 +129,14 @@ final class ClockScene {
         if (!cfg.clockWallpaper) return;
         // What Home plays, and Config puts the single wallpaper in it when a theme has no collection.
         // Reading cfg.wallpaper first held the screensaver on wallpaper.jpg while Home rotated.
-        if (cfg.wallpapers.isEmpty()) {
+        // Video clips (live wallpapers) stay on Home: the screensaver shows the collection's pictures only.
+        List<File> pictures = WallpaperRotation.pictures(cfg.wallpapers);
+        if (pictures.isEmpty()) {
             wallpaperFile = null;
         } else {
             // Start on the picture Home is showing. WallpaperPlayer records it under the same
             // preferences and the screensaver runs in the same process, so this is just a read.
-            rotation = new ArrayList<>(cfg.wallpapers);
+            rotation = new ArrayList<>(pictures);
             String shown = ctx.getSharedPreferences("wallpaper_rotation", Context.MODE_PRIVATE)
                     .getString("image", "");
             File current = WallpaperRotation.find(rotation, shown);
