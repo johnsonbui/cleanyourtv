@@ -34,7 +34,8 @@ import java.util.regex.Pattern;
  * so both may call handle() for one event, and it answers each press once.
  * A target of "input:<input id>" switches to that TV input (an HDMI port) instead of opening an app, a target
  * of "inputs" opens the input switcher, for a remote whose source button sends a key Android does not map,
- * one of the action words (back, home, recents, mute, sleep, screensaver, settings, wifi, library) does that action, and
+ * one of the action words (back, home, recents, mute, sleep, screensaver, settings, wifi, library, volumeup,
+ * volumedown, and the media keys playpause, play, pause, stop, next, previous, forward, rewind) does that action, and
  * "package/.Activity" opens that activity rather than the app's launcher entry (an add-on's quick bar, say), and
  * "action:<intent action>" starts that action (TCL's picture panel: action:android.settings.DISPLAY_SETTINGS).
  */
@@ -359,10 +360,25 @@ final class RemoteKeys {
         switch (target) {
             case "back": case "home": case "recents": case "mute": case "sleep":
             case "screensaver": case "settings": case "wifi": case "library": case "ignore":
+            case "volumeup": case "volumedown": case "playpause": case "play": case "pause": case "stop":
+            case "next": case "previous": case "forward": case "rewind":
                 return true;
             default:
                 return false;
         }
+    }
+
+    /** The media key a media action word sends, or 0 for any other target. */
+    static int mediaKey(String target) {
+        if (target.equals("playpause")) return KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+        if (target.equals("play")) return KeyEvent.KEYCODE_MEDIA_PLAY;
+        if (target.equals("pause")) return KeyEvent.KEYCODE_MEDIA_PAUSE;
+        if (target.equals("stop")) return KeyEvent.KEYCODE_MEDIA_STOP;
+        if (target.equals("next")) return KeyEvent.KEYCODE_MEDIA_NEXT;
+        if (target.equals("previous")) return KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+        if (target.equals("forward")) return KeyEvent.KEYCODE_MEDIA_FAST_FORWARD;
+        if (target.equals("rewind")) return KeyEvent.KEYCODE_MEDIA_REWIND;
+        return 0;
     }
 
     /** Runs an action word; false for an app or an input. Needs no permission the launcher does not already have. */
@@ -377,12 +393,26 @@ final class RemoteKeys {
             if (service != null) service.performGlobalAction(global);
             return true;
         }
+        AudioManager audio = ctx.getSystemService(AudioManager.class);
         switch (target) {
             case "mute":
                 // The media stream a TV plays everything on, with its own volume bar, as a remote's mute button would.
-                AudioManager audio = ctx.getSystemService(AudioManager.class);
                 if (audio != null) audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
                         AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
+                break;
+            case "volumeup":
+            case "volumedown":
+                // One step on the same stream, with the volume bar, as the remote's own volume key does.
+                if (audio != null) audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, target.equals("volumeup")
+                        ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+                break;
+            case "playpause": case "play": case "pause": case "stop":
+            case "next": case "previous": case "forward": case "rewind":
+                // A media key for whatever is playing, sent through AudioManager, which any app may do.
+                if (audio != null) {
+                    audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, mediaKey(target)));
+                    audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, mediaKey(target)));
+                }
                 break;
             case "screensaver":
                 // The screensaver chosen in the TV's settings, through the system's "start now" shortcut; the

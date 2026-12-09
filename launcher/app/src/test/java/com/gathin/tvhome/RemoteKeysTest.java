@@ -155,12 +155,24 @@ public class RemoteKeysTest {
         assertEquals("mute", keys.get(190));
         assertEquals("screensaver", keys.get(195));
         assertEquals("sleep", parseHold("hold:190:sleep").get(190));
-        for (String word : new String[] {"back", "home", "recents", "mute", "sleep", "screensaver", "settings", "wifi", "library", "ignore"}) {
+        for (String word : new String[] {"back", "home", "recents", "mute", "sleep", "screensaver", "settings", "wifi", "library", "ignore",
+                "volumeup", "volumedown", "playpause", "play", "pause", "stop", "next", "previous", "forward", "rewind"}) {
             assertTrue(word, RemoteKeys.isAction(word));
         }
         assertFalse(RemoteKeys.isAction("com.netflix.ninja"));
         assertFalse(RemoteKeys.isAction("input:com.tcl.tvinput/.passthroughinput.TvPassThroughService/HW1"));
         assertFalse(RemoteKeys.isAction("Mute"));
+    }
+
+    @Test public void mediaWordsSendTheirMediaKey() {
+        for (String word : new String[] {"playpause", "play", "pause", "stop", "next", "previous", "forward", "rewind"}) {
+            assertTrue(word, RemoteKeys.mediaKey(word) != 0);
+        }
+        assertEquals(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, RemoteKeys.mediaKey("playpause"));
+        assertEquals(android.view.KeyEvent.KEYCODE_MEDIA_NEXT, RemoteKeys.mediaKey("next"));
+        assertEquals(android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, RemoteKeys.mediaKey("forward"));
+        assertEquals(0, RemoteKeys.mediaKey("volumeup"));
+        assertEquals(0, RemoteKeys.mediaKey("com.spotify.tv.android"));
     }
 
     @Test public void globalActions() {
